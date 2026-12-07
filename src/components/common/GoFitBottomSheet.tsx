@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, ReactNode } from 'react';
+import React, { useEffect, useRef, useState, ReactNode } from 'react';
 import {
   View,
   Modal,
@@ -7,13 +7,14 @@ import {
   PanResponder,
   StyleSheet,
   Dimensions,
-  KeyboardAvoidingView,
+  Keyboard,
   Platform,
   DimensionValue,
+  useWindowDimensions,
 } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 
-const { height: SCREEN_HEIGHT } = Dimensions.get('window');
+const { height: INITIAL_SCREEN_HEIGHT } = Dimensions.get('window');
 
 interface GoFitBottomSheetProps {
   visible: boolean;
@@ -35,23 +36,46 @@ export default function GoFitBottomSheet({
   noPadding = false,
 }: GoFitBottomSheetProps) {
   const { colors: k } = useTheme();
-  const translateY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
+  const { height: windowHeight } = useWindowDimensions();
+  const translateY = useRef(new Animated.Value(INITIAL_SCREEN_HEIGHT)).current;
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   useEffect(() => {
     if (visible) {
-      translateY.setValue(SCREEN_HEIGHT);
+      translateY.setValue(windowHeight);
       Animated.spring(translateY, {
         toValue: 0,
         useNativeDriver: true,
         damping: 24,
         stiffness: 220,
       }).start();
+    } else {
+      setKeyboardHeight(0);
     }
+  }, [visible, windowHeight, translateY]);
+
+  useEffect(() => {
+    if (!visible) return;
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      setKeyboardHeight(e.endCoordinates?.height || 0);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
   }, [visible]);
 
   const animateClose = () => {
+    Keyboard.dismiss();
     Animated.timing(translateY, {
-      toValue: SCREEN_HEIGHT,
+      toValue: windowHeight,
       duration: 200,
       useNativeDriver: true,
     }).start(() => {
@@ -84,18 +108,18 @@ export default function GoFitBottomSheet({
     })
   ).current;
 
+  const effectiveMaxHeight: DimensionValue =
+    keyboardHeight > 0 ? Math.max(240, windowHeight - keyboardHeight - 40) : maxHeight;
+
   return (
     <Modal
       visible={visible}
       transparent={true}
       animationType="fade"
       statusBarTranslucent={true}
-      onRequestClose={animateClose} // <-- Cierra con el botón/gesto "Atrás" del dispositivo
+      onRequestClose={animateClose}
     >
-      <KeyboardAvoidingView
-        style={styles.overlay}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <View style={[styles.overlay, { paddingBottom: keyboardHeight }]}>
         {/* Presionar fuera del modal lo cierra */}
         <TouchableWithoutFeedback onPress={animateClose}>
           <View style={styles.backdrop} />
@@ -106,8 +130,8 @@ export default function GoFitBottomSheet({
             styles.sheetContainer,
             {
               backgroundColor: backgroundColor || k.surfaceHigh,
-              maxHeight,
-              ...(height ? { height } : {}),
+              maxHeight: effectiveMaxHeight,
+              ...(height && keyboardHeight === 0 ? { height } : {}),
               paddingHorizontal: noPadding ? 0 : 20,
               paddingBottom: noPadding ? 0 : 34,
               transform: [{ translateY }],
@@ -121,7 +145,7 @@ export default function GoFitBottomSheet({
 
           {children}
         </Animated.View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }
