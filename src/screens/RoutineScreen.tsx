@@ -1,5 +1,7 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
+  Alert,
+  BackHandler,
   View,
   Text,
   StyleSheet,
@@ -31,6 +33,7 @@ export default function RoutineScreen() {
   const {
     userData,
     routine,
+    isDirty,
     activeDay,
     setActiveDay,
     loading,
@@ -49,6 +52,7 @@ export default function RoutineScreen() {
     isCurrentDayEmpty,
     userCustomExercises,
     handleSaveRoutine,
+    handleDiscardRoutine,
     handleCopyFromDay,
     updateActiveDay,
     toggleMuscle,
@@ -56,6 +60,65 @@ export default function RoutineScreen() {
     handleAddCustomExerciseToDay,
     handleRemoveExercise,
   } = useRoutinePlanner();
+
+  const alertVisibleRef = useRef(false);
+
+  const promptUnsavedChanges = (onStay?: () => void) => {
+    if (alertVisibleRef.current) return;
+    alertVisibleRef.current = true;
+    Alert.alert(
+      'Cambios sin guardar',
+      '¿Quieres guardar los cambios en tu rutina antes de salir?',
+      [
+        {
+          text: 'Cancelar',
+          style: 'cancel',
+          onPress: () => {
+            alertVisibleRef.current = false;
+            onStay?.();
+          },
+        },
+        {
+          text: 'Descartar',
+          style: 'destructive',
+          onPress: () => {
+            alertVisibleRef.current = false;
+            handleDiscardRoutine();
+          },
+        },
+        {
+          text: 'Guardar',
+          onPress: () => {
+            alertVisibleRef.current = false;
+            void handleSaveRoutine();
+          },
+        },
+      ],
+      {
+        cancelable: false,
+      }
+    );
+  };
+
+  useEffect(() => {
+    const unsubBlur = navigation.addListener('blur', () => {
+      if (isDirty) {
+        promptUnsavedChanges(() => navigation.navigate('Rutina'));
+      }
+    });
+    return unsubBlur;
+  }, [navigation, isDirty]);
+
+  useEffect(() => {
+    const backSub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (navigation.isFocused() && isDirty) {
+        promptUnsavedChanges();
+        return true;
+      }
+      return false;
+    });
+    return () => backSub.remove();
+  }, [navigation, isDirty]);
 
   if (loading) {
     return (

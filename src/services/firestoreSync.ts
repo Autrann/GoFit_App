@@ -30,7 +30,9 @@ export const flushPendingSync = async (scope: SyncScope = 'all'): Promise<void> 
   const state = useGoFitStore.getState();
   const { pendingSync } = state;
 
-  const shouldSyncRoutine = (scope === 'all' || scope === 'routine') && pendingSync.routine;
+  const shouldSyncRoutine =
+    (scope === 'routine' && pendingSync.routine) ||
+    (scope === 'all' && pendingSync.routine && !state.isRoutineDirty);
   const shouldSyncWorkout = (scope === 'all' || scope === 'todayWorkout') && pendingSync.todayWorkout;
   const shouldSyncProfile = (scope === 'all' || scope === 'userProfile') && pendingSync.userProfile;
   const shouldSyncWeight =
