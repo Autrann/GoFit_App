@@ -161,9 +161,17 @@ export function useProfileWorkout(k: ThemeColors) {
     const logData = workoutLog.exercises?.[exerciseId];
     if (!logData) return { status: 'pending', text: 'Toca para registrar', color: k.textMuted };
     if (logData.skipped) return { status: 'skipped', text: 'Omitido hoy', color: k.danger };
-    const hasEmptyReps = (logData.reps || []).some((r: string) => r.trim() === '' || r.trim() === '0');
-    if (hasEmptyReps) return { status: 'incomplete', text: 'Faltó registrar repeticiones', color: k.warning };
-    return { status: 'complete', text: `✓ ${logData.sets} series registradas`, color: k.lime };
+    const total = logData.sets || logData.reps?.length || 0;
+    const completedCount = logData.completed
+      ? logData.completed.filter(Boolean).length
+      : (logData.reps || []).filter((r: string) => r.trim() !== '' && r.trim() !== '0').length;
+    if (completedCount === 0) {
+      return { status: 'incomplete', text: 'Sin series completadas', color: k.warning };
+    }
+    if (completedCount < total) {
+      return { status: 'incomplete', text: `${completedCount}/${total} series completadas`, color: k.warning };
+    }
+    return { status: 'complete', text: `✓ ${completedCount} series registradas`, color: k.lime };
   };
 
   const finishWorkout = () => {

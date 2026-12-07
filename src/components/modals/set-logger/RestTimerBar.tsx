@@ -19,7 +19,8 @@ export default function RestTimerBar({
   onReset,
   onToggleRunning,
 }: RestTimerBarProps) {
-  const { colors: k } = useTheme();
+  const { tokens } = useTheme();
+  const c = tokens.colors;
 
   return (
     <View style={styles.wrapper}>
@@ -27,57 +28,63 @@ export default function RestTimerBar({
         style={[
           styles.bar,
           {
-            backgroundColor: timerRunning ? 'rgba(0, 244, 254, 0.1)' : k.surface,
-            borderColor: timerRunning ? k.cyan : k.outline,
+            backgroundColor: timerRunning ? c.infoSoft : c.surface,
+            borderColor: timerRunning ? c.info : c.border,
           },
         ]}
       >
         <TouchableOpacity
           style={styles.leftTouch}
           onPress={onToggleRunning}
-          activeOpacity={0.75}
+          activeOpacity={0.7}
         >
           <Ionicons
             name={timerRunning ? 'timer' : 'timer-outline'}
-            size={16}
-            color={timerRunning ? k.cyan : k.textMuted}
+            size={15}
+            color={timerRunning ? c.info : c.textSecondary}
           />
-          <Text style={[styles.label, { color: timerRunning ? k.cyan : k.textMuted }]}>
+          <Text style={[styles.label, { color: timerRunning ? c.info : c.textSecondary }]}>
             {timerRunning ? 'Descansando' : 'Descanso'}
           </Text>
-          <Text style={[styles.timeText, { color: k.textMain }]}>
+          <Text
+            style={[
+              styles.timeText,
+              tokens.typography.tabularNums,
+              { color: c.textPrimary },
+            ]}
+          >
             {formatSecondsToMMSS(restSeconds)}
           </Text>
         </TouchableOpacity>
 
         <View style={styles.controls}>
           <TouchableOpacity
-            style={[styles.stepPill, { backgroundColor: k.surfaceHighest }]}
+            style={[styles.stepPill, { backgroundColor: c.surfaceElevated }]}
             onPress={() => onAdjust(-15)}
           >
-            <Text style={[styles.stepText, { color: k.textMuted }]}>-15s</Text>
+            <Text style={[styles.stepText, { color: c.textSecondary }]}>-15s</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.stepPill, { backgroundColor: k.surfaceHighest }]}
+            style={[styles.stepPill, { backgroundColor: c.surfaceElevated }]}
             onPress={() => onAdjust(15)}
           >
-            <Text style={[styles.stepText, { color: k.textMuted }]}>+15s</Text>
+            <Text style={[styles.stepText, { color: c.textSecondary }]}>+15s</Text>
           </TouchableOpacity>
 
           {timerRunning ? (
             <TouchableOpacity
-              style={[styles.actionPill, { backgroundColor: k.surfaceHighest }]}
+              style={[styles.actionPill, { backgroundColor: c.surfaceElevated }]}
               onPress={onReset}
             >
-              <Text style={[styles.actionText, { color: k.cyan }]}>Saltar</Text>
+              <Text style={[styles.actionText, { color: c.info }]}>Saltar</Text>
             </TouchableOpacity>
           ) : (
             <TouchableOpacity
-              style={[styles.actionPill, { backgroundColor: k.surfaceHighest }]}
+              style={[styles.actionPill, { backgroundColor: c.surfaceElevated }]}
               onPress={onToggleRunning}
             >
-              <Ionicons name="play" size={12} color={k.cyan} />
+              <Ionicons name="play" size={11} color={c.textSecondary} />
             </TouchableOpacity>
           )}
         </View>
@@ -89,7 +96,7 @@ export default function RestTimerBar({
 const styles = StyleSheet.create({
   wrapper: {
     paddingHorizontal: 20,
-    paddingBottom: 10,
+    paddingBottom: 12,
   },
   bar: {
     flexDirection: 'row',
@@ -97,7 +104,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 12,
+    borderRadius: 10,
     borderWidth: 1,
   },
   leftTouch: {
@@ -110,8 +117,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   timeText: {
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: 13,
+    fontWeight: '700',
     marginLeft: 2,
   },
   controls: {
@@ -122,21 +129,21 @@ const styles = StyleSheet.create({
   stepPill: {
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 8,
+    borderRadius: 7,
   },
   stepText: {
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   actionPill: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 9,
     paddingVertical: 4,
-    borderRadius: 8,
+    borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
   },
   actionText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
   },
 });

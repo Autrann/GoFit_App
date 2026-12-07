@@ -1,11 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import * as Haptics from 'expo-haptics';
 
-import {
-  DAYS_FROM_MONDAY,
-  defaultDayPlan,
-} from '../constants/appConstants';
+import { DAYS_FROM_MONDAY, defaultDayPlan } from '../constants/appConstants';
 import { flushPendingSync } from '../services/firestoreSync';
 import { useGoFitStore } from '../store/useGoFitStore';
 import { Exercise, DayPlan, Routine } from '../types';
@@ -13,10 +10,14 @@ import { Exercise, DayPlan, Routine } from '../types';
 export function useRoutinePlanner() {
   const userData = useGoFitStore((s) => s.userProfile);
   const routine = useGoFitStore((s) => s.routine);
+  const isDirty = useGoFitStore((s) => s.isRoutineDirty);
   const hasHydrated = useGoFitStore((s) => s.hasHydrated);
   const isSyncInitialized = useGoFitStore((s) => s.isSyncInitialized);
+
   const setRoutineLocal = useGoFitStore((s) => s.setRoutineLocal);
   const updateRoutineDayLocal = useGoFitStore((s) => s.updateRoutineDayLocal);
+  const setRoutineDirty = useGoFitStore((s) => s.setRoutineDirty);
+  const revertRoutineLocal = useGoFitStore((s) => s.revertRoutineLocal);
 
   const [activeDay, setActiveDay] = useState<string>('Lunes');
   const [saving, setSaving] = useState(false);
@@ -26,17 +27,36 @@ export function useRoutinePlanner() {
   const [previewExercise, setPreviewExercise] = useState<Exercise | null>(null);
   const [isSuggestionVisible, setSuggestionVisible] = useState(false);
 
+  // Snapshot of last saved routine so "Descartar" can cleanly revert unsaved edits
+  const savedSnapshotRef = useRef<Routine>(routine);
+
   const loading = !hasHydrated && !isSyncInitialized && !userData;
+
+  const markDirtyWithSnapshot = () => {
+    if (!useGoFitStore.getState().isRoutineDirty) {
+      savedSnapshotRef.current = JSON.parse(JSON.stringify(useGoFitStore.getState().routine)) as Routine;
+      setRoutineDirty(true);
+    }
+  };
 
   const handleSaveRoutine = async () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setSaving(true);
     try {
+      const currentRoutine = useGoFitStore.getState().routine;
+      setRoutineLocal(currentRoutine);
+      setRoutineDirty(false);
+      savedSnapshotRef.current = JSON.parse(JSON.stringify(currentRoutine)) as Routine;
       await flushPendingSync('routine');
       setIsEditing(false);
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleDiscardRoutine = () => {
+    revertRoutineLocal(savedSnapshotRef.current);
+    setIsEditing(false);
   };
 
   const handleCopyFromDay = async (sourceDay: string) => {
@@ -59,6 +79,8 @@ export function useRoutinePlanner() {
     };
 
     setRoutineLocal(updatedRoutine);
+    setRoutineDirty(false);
+    savedSnapshotRef.current = JSON.parse(JSON.stringify(updatedRoutine)) as Routine;
 
     try {
       await flushPendingSync('routine');
@@ -68,6 +90,7 @@ export function useRoutinePlanner() {
   };
 
   const updateActiveDay = (updates: Partial<DayPlan>) => {
+    markDirtyWithSnapshot();
     updateRoutineDayLocal(activeDay, updates);
   };
 
@@ -105,10 +128,14 @@ export function useRoutinePlanner() {
       exercises: [...currentExercises, newExercise],
     };
 
-    setRoutineLocal({
+    const updatedRoutine: Routine = {
       ...routine,
       [activeDay]: updatedDayPlan,
-    });
+    };
+
+    setRoutineLocal(updatedRoutine);
+    setRoutineDirty(false);
+    savedSnapshotRef.current = JSON.parse(JSON.stringify(updatedRoutine)) as Routine;
 
     await flushPendingSync('routine');
   };
@@ -141,6 +168,7 @@ export function useRoutinePlanner() {
   return {
     userData,
     routine,
+    isDirty,
     activeDay,
     setActiveDay,
     loading,
@@ -159,6 +187,7 @@ export function useRoutinePlanner() {
     isCurrentDayEmpty,
     userCustomExercises,
     handleSaveRoutine,
+    handleDiscardRoutine,
     handleCopyFromDay,
     updateActiveDay,
     toggleMuscle,

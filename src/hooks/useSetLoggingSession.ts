@@ -9,13 +9,19 @@ interface UseSetLoggingSessionParams {
   lastWeekLog: WorkoutDayLog | null;
 }
 
+const normalizeWeight = (val?: string): string => {
+  if (!val) return '';
+  const trimmed = val.trim();
+  if (trimmed === '' || trimmed === '0') return '';
+  return trimmed;
+};
+
 export function useSetLoggingSession({ lastWeekLog }: UseSetLoggingSessionParams) {
   const workoutLog = useGoFitStore((s) => s.todayWorkoutLog);
   const setTodayExerciseLogLocal = useGoFitStore((s) => s.setTodayExerciseLogLocal);
   const setSetLoggerActive = useGoFitStore((s) => s.setSetLoggerActive);
 
   const [activeExercise, setActiveExercise] = useState<Exercise | null>(null);
-  const [activeSetIndex, setActiveSetIndex] = useState(0);
   const [savingExercise, setSavingExercise] = useState(false);
 
   const storedExData: WorkoutExerciseLog | undefined = activeExercise
@@ -28,32 +34,43 @@ export function useSetLoggingSession({ lastWeekLog }: UseSetLoggingSessionParams
 
   const isFresh = !storedExData || Boolean(storedExData.skipped);
 
-  const { tempSetsCount, tempReps, tempWeights, tempRpes } = useMemo(() => {
+  const { setsCount, reps, weights, rpes, completedSets } = useMemo(() => {
     if (!activeExercise) {
       return {
-        tempSetsCount: '3',
-        tempReps: [] as string[],
-        tempWeights: [] as string[],
-        tempRpes: [] as string[],
+        setsCount: 3,
+        reps: [] as string[],
+        weights: [] as string[],
+        rpes: [] as string[],
+        completedSets: [] as boolean[],
       };
     }
 
     if (isFresh) {
-      const firstWeight = lastWeekEx?.weights?.[0] || '';
+      const firstWeight = normalizeWeight(lastWeekEx?.weights?.[0]);
       return {
-        tempSetsCount: '3',
-        tempReps: ['', '', ''],
-        tempWeights: [firstWeight, firstWeight, firstWeight],
-        tempRpes: ['8', '8.5', '8.5'],
+        setsCount: 3,
+        reps: ['', '', ''],
+        weights: [firstWeight, firstWeight, firstWeight],
+        rpes: ['8', '8.5', '8.5'],
+        completedSets: [false, false, false],
       };
     }
 
     const count = storedExData.sets || storedExData.reps?.length || 3;
+    const savedReps = storedExData.reps || Array(count).fill('');
+    const savedWeights = (storedExData.weights || Array(count).fill('')).map(normalizeWeight);
+    const savedRpes = storedExData.rpes || Array(count).fill('8.5');
+    const savedCompleted =
+      storedExData.completed && storedExData.completed.length === count
+        ? storedExData.completed
+        : savedReps.map((r) => Boolean(r && r.trim() !== '' && r.trim() !== '0'));
+
     return {
-      tempSetsCount: count.toString(),
-      tempReps: storedExData.reps || Array(count).fill(''),
-      tempWeights: storedExData.weights || Array(count).fill(''),
-      tempRpes: storedExData.rpes || Array(count).fill('8.5'),
+      setsCount: count,
+      reps: savedReps,
+      weights: savedWeights,
+      rpes: savedRpes,
+      completedSets: savedCompleted,
     };
   }, [activeExercise, isFresh, storedExData, lastWeekEx]);
 
@@ -62,6 +79,7 @@ export function useSetLoggingSession({ lastWeekLog }: UseSetLoggingSessionParams
     reps: string[];
     weights: string[];
     rpes: string[];
+    completed: boolean[];
   }) => {
     if (!activeExercise) return;
     setTodayExerciseLogLocal(activeExercise.id, {
@@ -70,6 +88,7 @@ export function useSetLoggingSession({ lastWeekLog }: UseSetLoggingSessionParams
       reps: next.reps,
       weights: next.weights,
       rpes: next.rpes,
+      completed: next.completed,
     });
   };
 
@@ -77,47 +96,28 @@ export function useSetLoggingSession({ lastWeekLog }: UseSetLoggingSessionParams
     Haptics.selectionAsync();
     setSetLoggerActive(true);
     setActiveExercise(exercise);
-
-    const existingData = workoutLog.exercises?.[exercise.id];
-    if (existingData && !existingData.skipped) {
-      const savedReps = existingData.reps || [];
-      const savedWeights = existingData.weights || [];
-      const firstIncomplete = savedReps.findIndex((r) => !r || r.trim() === '' || r === '0');
-      const targetIdx = firstIncomplete !== -1 ? firstIncomplete : 0;
-
-      if (targetIdx > 0 && (!savedWeights[targetIdx] || savedWeights[targetIdx] === '')) {
-        const inheritedWeights = [...savedWeights];
-        inheritedWeights[targetIdx] = savedWeights[targetIdx - 1] || '';
-        setTodayExerciseLogLocal(exercise.id, {
-          ...existingData,
-          skipped: false,
-          weights: inheritedWeights,
-        });
-      }
-
-      setActiveSetIndex(targetIdx);
-    } else {
-      setActiveSetIndex(0);
-    }
   };
 
   const handleSetsCountChange = (count: number) => {
-    if (!activeExercise) return;
-    const newReps = [...tempReps];
-    const newWeights = [...tempWeights];
-    const newRpes = [...tempRpes];
+    if (!activeExercise || count < 1) return;
+    const newReps = [...reps];
+    const newWeights = [...weights];
+    const newRpes = [...rpes];
+    const newCompleted = [...completedSets];
 
     if (count > newReps.length) {
-      const lastUsedWeight = newWeights[newWeights.length - 1] || '';
+      const lastUsedWeight = normalizeWeight(newWeights[newWeights.length - 1]);
       while (newReps.length < count) {
         newReps.push('');
         newWeights.push(lastUsedWeight);
         newRpes.push('8.5');
+        newCompleted.push(false);
       }
     } else {
       newReps.length = count;
       newWeights.length = count;
       newRpes.length = count;
+      newCompleted.length = count;
     }
 
     persistExerciseUpdate({
@@ -125,129 +125,105 @@ export function useSetLoggingSession({ lastWeekLog }: UseSetLoggingSessionParams
       reps: newReps,
       weights: newWeights,
       rpes: newRpes,
+      completed: newCompleted,
     });
-
-    if (activeSetIndex >= count) setActiveSetIndex(Math.max(0, count - 1));
   };
 
   const updateRep = (idx: number, val: string) => {
-    const newReps = [...tempReps];
+    const newReps = [...reps];
     newReps[idx] = val;
     persistExerciseUpdate({
-      sets: parseInt(tempSetsCount, 10) || newReps.length,
+      sets: setsCount,
       reps: newReps,
-      weights: [...tempWeights],
-      rpes: [...tempRpes],
+      weights: [...weights],
+      rpes: [...rpes],
+      completed: [...completedSets],
     });
   };
 
-  const updateRpe = (idx: number, val: string) => {
-    const newRpes = [...tempRpes];
-    newRpes[idx] = val;
-    persistExerciseUpdate({
-      sets: parseInt(tempSetsCount, 10) || tempReps.length,
-      reps: [...tempReps],
-      weights: [...tempWeights],
-      rpes: newRpes,
-    });
-  };
+  const updateWeight = (idx: number, kgVal: string) => {
+    const newWeights = [...weights];
+    newWeights[idx] = kgVal;
 
-  const handleUpdateWeightWithCarryOver = (idx: number, val: string) => {
-    const newWeights = [...tempWeights];
-    newWeights[idx] = val;
-
+    // Carry weight forward to subsequent uncompleted sets that don't have reps yet
     for (let nextIdx = idx + 1; nextIdx < newWeights.length; nextIdx++) {
-      if (!tempReps[nextIdx] || tempReps[nextIdx].trim() === '') {
-        newWeights[nextIdx] = val;
+      if (!completedSets[nextIdx] && (!reps[nextIdx] || reps[nextIdx].trim() === '')) {
+        newWeights[nextIdx] = kgVal;
       }
     }
 
     persistExerciseUpdate({
-      sets: parseInt(tempSetsCount, 10) || tempReps.length,
-      reps: [...tempReps],
+      sets: setsCount,
+      reps: [...reps],
       weights: newWeights,
-      rpes: [...tempRpes],
+      rpes: [...rpes],
+      completed: [...completedSets],
     });
   };
 
-  const selectSetIndexWithCarryOver = (targetIdx: number) => {
-    if (targetIdx > 0 && (!tempWeights[targetIdx] || tempWeights[targetIdx] === '')) {
-      const nextWeights = [...tempWeights];
-      nextWeights[targetIdx] = tempWeights[targetIdx - 1] || '';
-      persistExerciseUpdate({
-        sets: parseInt(tempSetsCount, 10) || tempReps.length,
-        reps: [...tempReps],
-        weights: nextWeights,
-        rpes: [...tempRpes],
-      });
-    }
-    setActiveSetIndex(targetIdx);
-  };
-
-  const commitActiveSet = (targetIndex?: number) => {
-    if (!activeExercise) return;
-    const idx = typeof targetIndex === 'number' ? targetIndex : activeSetIndex;
-    const newReps = [...tempReps];
-    const newWeights = [...tempWeights];
-    const totalSets = parseInt(tempSetsCount, 10) || newReps.length;
-
-    const isCurrentlyCompleted = Boolean(
-      newReps[idx] && newReps[idx].trim() !== '' && newReps[idx] !== '0'
-    );
-
-    if (typeof targetIndex === 'number' && isCurrentlyCompleted && targetIndex !== activeSetIndex) {
-      Haptics.selectionAsync();
-      newReps[idx] = '';
-      persistExerciseUpdate({
-        sets: totalSets,
-        reps: newReps,
-        weights: newWeights,
-        rpes: [...tempRpes],
-      });
-      setActiveSetIndex(idx);
-      return;
-    }
-
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    const fallbackRep = lastWeekEx?.reps?.[idx] || lastWeekEx?.reps?.[0] || '10';
-
-    if (!newReps[idx] || newReps[idx].trim() === '' || newReps[idx] === '0') {
-      newReps[idx] = fallbackRep;
-    }
-
-    const fallbackWeight =
-      (idx > 0 ? newWeights[idx - 1] : '') ||
-      lastWeekEx?.weights?.[idx] ||
-      lastWeekEx?.weights?.[0] ||
-      '0';
-    const currentWeightUsed =
-      newWeights[idx] && newWeights[idx].trim() !== '' ? newWeights[idx] : fallbackWeight;
-    newWeights[idx] = currentWeightUsed;
-
-    const nextIdx = idx + 1;
-    if (nextIdx < totalSets) {
-      if (!newReps[nextIdx] || newReps[nextIdx].trim() === '') {
-        if (!newWeights[nextIdx] || newWeights[nextIdx].trim() === '') {
-          newWeights[nextIdx] = currentWeightUsed;
-        }
-      }
-    }
+  const applyPreviousToSet = (idx: number, prevWeightKg: string, prevRepsVal: string) => {
+    const newWeights = [...weights];
+    const newReps = [...reps];
+    if (prevWeightKg) newWeights[idx] = prevWeightKg;
+    if (prevRepsVal) newReps[idx] = prevRepsVal;
 
     persistExerciseUpdate({
-      sets: totalSets,
+      sets: setsCount,
       reps: newReps,
       weights: newWeights,
-      rpes: [...tempRpes],
+      rpes: [...rpes],
+      completed: [...completedSets],
+    });
+  };
+
+  const toggleSetCompleted = (idx: number): boolean => {
+    if (!activeExercise) return false;
+    const newReps = [...reps];
+    const newWeights = [...weights];
+    const newCompleted = [...completedSets];
+    const willComplete = !newCompleted[idx];
+
+    if (willComplete) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      const fallbackRep = lastWeekEx?.reps?.[idx] || lastWeekEx?.reps?.[0] || '10';
+      if (!newReps[idx] || newReps[idx].trim() === '' || newReps[idx] === '0') {
+        newReps[idx] = fallbackRep;
+      }
+
+      if (!newWeights[idx] || newWeights[idx].trim() === '') {
+        const inherited =
+          (idx > 0 ? normalizeWeight(newWeights[idx - 1]) : '') ||
+          normalizeWeight(lastWeekEx?.weights?.[idx]) ||
+          normalizeWeight(lastWeekEx?.weights?.[0]);
+        newWeights[idx] = inherited;
+      }
+
+      // Carry weight to the next uncompleted set if it's still empty
+      const nextIdx = idx + 1;
+      if (
+        nextIdx < setsCount &&
+        !newCompleted[nextIdx] &&
+        (!newWeights[nextIdx] || newWeights[nextIdx].trim() === '')
+      ) {
+        newWeights[nextIdx] = newWeights[idx];
+      }
+
+      newCompleted[idx] = true;
+    } else {
+      Haptics.selectionAsync();
+      newCompleted[idx] = false;
+    }
+
+    // Immediate local-first persist to Zustand + AsyncStorage + queued Firestore sync
+    persistExerciseUpdate({
+      sets: setsCount,
+      reps: newReps,
+      weights: newWeights,
+      rpes: [...rpes],
+      completed: newCompleted,
     });
 
-    const nextIncomplete = newReps.findIndex(
-      (r, i) => i > idx && (!r || r.trim() === '' || r === '0')
-    );
-    if (nextIncomplete !== -1) {
-      setActiveSetIndex(nextIncomplete);
-    } else if (nextIdx < totalSets) {
-      setActiveSetIndex(nextIdx);
-    }
+    return willComplete;
   };
 
   const saveExerciseLog = async (skipped = false) => {
@@ -267,20 +243,17 @@ export function useSetLoggingSession({ lastWeekLog }: UseSetLoggingSessionParams
 
   return {
     activeExercise,
-    tempSetsCount,
-    tempReps,
-    tempWeights,
-    tempRpes,
-    activeSetIndex,
-    setActiveSetIndex,
+    setsCount,
+    reps,
+    weights,
+    completedSets,
     savingExercise,
     openExerciseModal,
     handleSetsCountChange,
     updateRep,
-    updateRpe,
-    handleUpdateWeightWithCarryOver,
-    selectSetIndexWithCarryOver,
-    commitActiveSet,
+    updateWeight,
+    applyPreviousToSet,
+    toggleSetCompleted,
     saveExerciseLog,
   };
 }

@@ -64,6 +64,7 @@ export interface GoFitState {
   hasHydrated: boolean;
   isSyncInitialized: boolean;
   isSetLoggerActive: boolean;
+  isRoutineDirty: boolean;
 
   userProfile: UserData | null;
   routine: Routine;
@@ -77,6 +78,7 @@ export interface GoFitState {
   setHasHydrated: (hydrated: boolean) => void;
   setSyncInitialized: (initialized: boolean) => void;
   setSetLoggerActive: (active: boolean) => void;
+  setRoutineDirty: (dirty: boolean) => void;
   ensureTodayDate: () => string;
   resetForUser: (uid: string | null) => void;
 
@@ -89,6 +91,7 @@ export interface GoFitState {
   // Optimistic local-first mutations (immediate state + AsyncStorage + mark pendingSync)
   setRoutineLocal: (routine: Routine) => void;
   updateRoutineDayLocal: (day: string, updates: Partial<DayPlan>) => void;
+  revertRoutineLocal: (snapshot: Routine) => void;
   setTodayExerciseLogLocal: (exerciseId: string, exerciseLog: WorkoutExerciseLog) => void;
   setTodayWaterLitersLocal: (liters: number) => void;
   finishTodayWorkoutLocal: (newStreak: number, dateString: string) => void;
@@ -110,6 +113,7 @@ export const useGoFitStore = create<GoFitState>()(
       hasHydrated: false,
       isSyncInitialized: false,
       isSetLoggerActive: false,
+      isRoutineDirty: false,
 
       userProfile: null,
       routine: initialRoutine,
@@ -122,6 +126,7 @@ export const useGoFitStore = create<GoFitState>()(
       setHasHydrated: (hydrated) => set({ hasHydrated: hydrated }),
       setSyncInitialized: (initialized) => set({ isSyncInitialized: initialized }),
       setSetLoggerActive: (active) => set({ isSetLoggerActive: active }),
+      setRoutineDirty: (dirty) => set({ isRoutineDirty: dirty }),
 
       ensureTodayDate: () => {
         const currentToday = getTodayDateString();
@@ -182,7 +187,7 @@ export const useGoFitStore = create<GoFitState>()(
 
       applyRemoteRoutine: (routineData) => {
         const state = get();
-        if (state.pendingSync.routine) return;
+        if (state.pendingSync.routine || state.isRoutineDirty) return;
         const merged: Routine = { ...initialRoutine, ...routineData };
         if (isJsonEqual(state.routine, merged)) return;
         set({ routine: merged });
@@ -250,6 +255,26 @@ export const useGoFitStore = create<GoFitState>()(
             lastMutatedAt: Date.now(),
           },
         })),
+
+      revertRoutineLocal: (snapshot) =>
+        set((state) => {
+          const nextPending: PendingSyncState = {
+            ...state.pendingSync,
+            routine: false,
+          };
+          const hasAnyPending =
+            nextPending.todayWorkout ||
+            nextPending.userProfile ||
+            nextPending.weightLogDate !== null;
+          return {
+            routine: snapshot,
+            isRoutineDirty: false,
+            pendingSync: {
+              ...nextPending,
+              lastMutatedAt: hasAnyPending ? nextPending.lastMutatedAt : null,
+            },
+          };
+        }),
 
       setTodayExerciseLogLocal: (exerciseId, exerciseLog) => {
         const today = get().ensureTodayDate();

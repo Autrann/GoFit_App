@@ -40,12 +40,10 @@ export default function ProfileScreen() {
     setIsWeightInputOpen,
     savingSettings,
     activeExercise,
-    tempSetsCount,
-    tempReps,
-    tempWeights,
-    tempRpes,
-    activeSetIndex,
-    setActiveSetIndex,
+    setsCount,
+    reps,
+    weights,
+    completedSets,
     savingExercise,
     todayPlan,
     tomorrowPlan,
@@ -59,10 +57,9 @@ export default function ProfileScreen() {
     openExerciseModal,
     handleSetsCountChange,
     updateRep,
-    updateRpe,
-    handleUpdateWeightWithCarryOver,
-    selectSetIndexWithCarryOver,
-    commitActiveSet,
+    updateWeight,
+    applyPreviousToSet,
+    toggleSetCompleted,
     saveExerciseLog,
     getExerciseStatus,
     finishWorkout,
@@ -141,23 +138,17 @@ export default function ProfileScreen() {
         totalExercisesCount={totalExercisesCount}
         routineTitle={todayPlan?.title}
         prevExData={activeExercise ? lastWeekLog?.exercises?.[activeExercise.id] : null}
-        tempSetsCount={tempSetsCount}
-        tempReps={tempReps}
-        tempWeights={tempWeights}
-        tempRpes={tempRpes}
-        activeSetIndex={activeSetIndex}
+        setsCount={setsCount}
+        reps={reps}
+        weights={weights}
+        completedSets={completedSets}
         savingExercise={savingExercise}
-        onSelectSetIndex={selectSetIndexWithCarryOver}
         onUpdateRep={updateRep}
-        onUpdateWeight={handleUpdateWeightWithCarryOver}
-        onUpdateRpe={updateRpe}
-        onAddExtraSet={() => {
-          const next = (parseInt(tempSetsCount, 10) || 0) + 1;
-          handleSetsCountChange(next);
-          setActiveSetIndex(next - 1);
-        }}
-        onRemoveLastSet={() => handleSetsCountChange(Math.max(1, (parseInt(tempSetsCount, 10) || 1) - 1))}
-        onCommitActiveSet={commitActiveSet}
+        onUpdateWeight={updateWeight}
+        onApplyPreviousToSet={applyPreviousToSet}
+        onAddExtraSet={() => handleSetsCountChange(setsCount + 1)}
+        onRemoveLastSet={() => handleSetsCountChange(Math.max(1, setsCount - 1))}
+        onToggleSetCompleted={toggleSetCompleted}
         onSaveExercise={saveExerciseLog}
       />
 
