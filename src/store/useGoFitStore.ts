@@ -93,6 +93,10 @@ export interface GoFitState {
   updateRoutineDayLocal: (day: string, updates: Partial<DayPlan>) => void;
   revertRoutineLocal: (snapshot: Routine) => void;
   setTodayExerciseLogLocal: (exerciseId: string, exerciseLog: WorkoutExerciseLog) => void;
+  mutateTodayExerciseLogLocal: (
+    exerciseId: string,
+    updater: (current: WorkoutExerciseLog | undefined) => WorkoutExerciseLog
+  ) => void;
   setTodayWaterLitersLocal: (liters: number) => void;
   finishTodayWorkoutLocal: (newStreak: number, dateString: string) => void;
   updateUserProfileLocal: (updates: Partial<UserData>) => void;
@@ -285,6 +289,31 @@ export const useGoFitStore = create<GoFitState>()(
             exercises: {
               ...state.todayWorkoutLog.exercises,
               [exerciseId]: exerciseLog,
+            },
+          };
+          return {
+            todayWorkoutLog: updatedLog,
+            workoutHistory: upsertWorkoutInHistory(state.workoutHistory, updatedLog),
+            pendingSync: {
+              ...state.pendingSync,
+              todayWorkout: true,
+              lastMutatedAt: Date.now(),
+            },
+          };
+        });
+      },
+
+      mutateTodayExerciseLogLocal: (exerciseId, updater) => {
+        const today = get().ensureTodayDate();
+        set((state) => {
+          const currentExLog = state.todayWorkoutLog.exercises?.[exerciseId];
+          const nextExLog = updater(currentExLog);
+          const updatedLog: WorkoutDayLog = {
+            ...state.todayWorkoutLog,
+            date: today,
+            exercises: {
+              ...state.todayWorkoutLog.exercises,
+              [exerciseId]: nextExLog,
             },
           };
           return {

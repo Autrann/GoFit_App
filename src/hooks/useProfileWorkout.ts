@@ -161,17 +161,24 @@ export function useProfileWorkout(k: ThemeColors) {
     const logData = workoutLog.exercises?.[exerciseId];
     if (!logData) return { status: 'pending', text: 'Toca para registrar', color: k.textMuted };
     if (logData.skipped) return { status: 'skipped', text: 'Omitido hoy', color: k.danger };
-    const total = logData.sets || logData.reps?.length || 0;
-    const completedCount = logData.completed
-      ? logData.completed.filter(Boolean).length
-      : (logData.reps || []).filter((r: string) => r.trim() !== '' && r.trim() !== '0').length;
+
+    const total = logData.sets || logData.reps?.length || 3;
+    const completedCount = Array.isArray(logData.completed)
+      ? logData.completed.slice(0, total).filter(Boolean).length
+      : (logData.reps || []).slice(0, total).filter((r: string) => r.trim() !== '' && r.trim() !== '0').length;
+
     if (completedCount === 0) {
-      return { status: 'incomplete', text: 'Sin series completadas', color: k.warning };
+      return { status: 'incomplete', text: `0/${total} listas · Faltan ${total}`, color: k.warning };
     }
     if (completedCount < total) {
-      return { status: 'incomplete', text: `${completedCount}/${total} series completadas`, color: k.warning };
+      const remaining = total - completedCount;
+      return {
+        status: 'incomplete',
+        text: `${completedCount}/${total} listas · ${remaining === 1 ? 'Falta 1' : `Faltan ${remaining}`}`,
+        color: k.warning,
+      };
     }
-    return { status: 'complete', text: `✓ ${completedCount} series registradas`, color: k.lime };
+    return { status: 'complete', text: `✓ ${completedCount}/${total} series completadas`, color: k.lime };
   };
 
   const finishWorkout = () => {
