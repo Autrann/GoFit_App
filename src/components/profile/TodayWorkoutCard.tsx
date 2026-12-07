@@ -186,7 +186,11 @@ export default function TodayWorkoutCard({
                   style={[
                     styles.exRow,
                     { backgroundColor: k.surfaceLowest },
-                    st.status === 'complete' && { borderColor: k.limeBg, borderWidth: 1 },
+                    st.status === 'complete' && {
+                      borderColor: k.limeBg,
+                      borderWidth: 1,
+                      backgroundColor: 'rgba(163, 230, 53, 0.08)',
+                    },
                   ]}
                   onPress={() => onOpenExerciseModal(ex)}
                 >

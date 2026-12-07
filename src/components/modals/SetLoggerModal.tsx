@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -60,6 +60,13 @@ export default function SetLoggerModal({
 }: SetLoggerModalProps) {
   const { tokens } = useTheme();
   const c = tokens.colors;
+  const [focusedSetIndex, setFocusedSetIndex] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!visible) {
+      setFocusedSetIndex(null);
+    }
+  }, [visible]);
 
   const {
     restSeconds,
@@ -137,12 +144,14 @@ export default function SetLoggerModal({
             <SetRow
               key={`set-${idx}`}
               setIndex={idx}
+              isFocused={focusedSetIndex === idx}
               isCompleted={Boolean(completedSets[idx])}
               prevWeightLabel={prevWLabel}
               prevRepsLabel={prevRLabel}
               weightUnit={weightUnit}
               weightValue={getWeightInputValue(idx)}
               repValue={rep}
+              onFocusRow={() => setFocusedSetIndex(idx)}
               onWeightChange={(val) => handleWeightChange(idx, val)}
               onWeightBlur={() => handleWeightBlur(idx)}
               onRepChange={(val) => onUpdateRep(idx, val)}
