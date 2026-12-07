@@ -6,45 +6,43 @@ import { formatKgToUnit, convertUnitToKgString } from '../utils/weightConversion
 interface UseSetLoggerModalParams {
   visible: boolean;
   activeExercise: Exercise | null;
-  tempReps: string[];
-  tempWeights: string[];
-  activeSetIndex: number;
-  onUpdateRep: (index: number, val: string) => void;
-  onUpdateWeight: (index: number, val: string) => void;
-  onCommitActiveSet: (targetIndex?: number) => void;
+  weights: string[];
+  completedSets: boolean[];
+  onUpdateWeight: (index: number, kgVal: string) => void;
+  onToggleSetCompleted: (index: number) => boolean;
 }
 
 export function useSetLoggerModal({
   visible,
   activeExercise,
-  tempReps,
-  tempWeights,
-  activeSetIndex,
-  onUpdateRep,
+  weights,
+  completedSets,
   onUpdateWeight,
-  onCommitActiveSet,
+  onToggleSetCompleted,
 }: UseSetLoggerModalParams) {
   const [restSeconds, setRestSeconds] = useState(120);
   const [timerRunning, setTimerRunning] = useState(false);
-  const [showRpePicker, setShowRpePicker] = useState(false);
   const [weightUnit, setWeightUnit] = useState<WeightUnit>('kg');
 
-  // Minimal draft only for the currently typed TextInput (preserves trailing decimal like "60.")
-  const [weightDraft, setWeightDraft] = useState<{ idx: number; text: string } | null>(null);
+  // Raw string drafts keyed by set index so typing never loses decimals, cursor, or digits
+  const [weightDrafts, setWeightDrafts] = useState<Record<number, string>>({});
 
   const formatDisplayWeight = useCallback(
-    (kgStr?: string) => formatKgToUnit(kgStr, weightUnit),
+    (kgStr?: string) => {
+      if (!kgStr || kgStr.trim() === '' || kgStr.trim() === '0') return '';
+      return formatKgToUnit(kgStr, weightUnit);
+    },
     [weightUnit]
   );
 
-  const getDisplayWeightForSet = useCallback(
-    (setIdx: number) => {
-      if (weightDraft && weightDraft.idx === setIdx) {
-        return weightDraft.text;
+  const getWeightInputValue = useCallback(
+    (setIdx: number): string => {
+      if (Object.prototype.hasOwnProperty.call(weightDrafts, setIdx)) {
+        return weightDrafts[setIdx];
       }
-      return formatDisplayWeight(tempWeights[setIdx]);
+      return formatDisplayWeight(weights[setIdx]);
     },
-    [weightDraft, tempWeights, formatDisplayWeight]
+    [weightDrafts, weights, formatDisplayWeight]
   );
 
   useEffect(() => {
@@ -62,15 +60,14 @@ export function useSetLoggerModal({
 
   useEffect(() => {
     if (!visible) {
-      setShowRpePicker(false);
       setTimerRunning(false);
-      setWeightDraft(null);
+      setWeightDrafts({});
     }
   }, [visible, activeExercise]);
 
   const toggleWeightUnit = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setWeightDraft(null);
+    setWeightDrafts({});
     setWeightUnit((prev) => (prev === 'kg' ? 'lbs' : 'kg'));
   };
 
@@ -93,69 +90,64 @@ export function useSetLoggerModal({
     setTimerRunning((prev) => !prev);
   };
 
-  const handleWeightTextChangeForSet = (setIdx: number, text: string) => {
-    const cleaned = text.replace(',', '.').replace(/[^0-9.]/g, '');
-    setWeightDraft({ idx: setIdx, text: cleaned });
-    onUpdateWeight(setIdx, convertUnitToKgString(cleaned, weightUnit));
+  const handleWeightChange = (setIdx: number, rawText: string) => {
+    // Allow digits and at most one decimal separator
+    const sanitized = rawText.replace(',', '.').replace(/[^0-9.]/g, '');
+    const parts = sanitized.split('.');
+    const cleaned = parts.length > 2 ? `${parts[0]}.${parts.slice(1).join('')}` : sanitized;
+
+    setWeightDrafts((prev) => ({ ...prev, [setIdx]: cleaned }));
+
+    if (cleaned === '' || cleaned === '.') {
+      onUpdateWeight(setIdx, '');
+    } else {
+      const parsed = parseFloat(cleaned);
+      if (!isNaN(parsed)) {
+        onUpdateWeight(setIdx, convertUnitToKgString(cleaned, weightUnit));
+      }
+    }
   };
 
-  const stepWeightForSet = (setIdx: number, deltaInActiveUnit: number) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const currentDisplay = parseFloat(getDisplayWeightForSet(setIdx) || '0') || 0;
-    const nextDisplay = Math.max(0, parseFloat((currentDisplay + deltaInActiveUnit).toFixed(2)));
-    const nextDisplayStr = nextDisplay.toString();
-    setWeightDraft(null);
-    onUpdateWeight(setIdx, convertUnitToKgString(nextDisplayStr, weightUnit));
+  const handleWeightBlur = (setIdx: number) => {
+    setWeightDrafts((prev) => {
+      if (!Object.prototype.hasOwnProperty.call(prev, setIdx)) return prev;
+      const next = { ...prev };
+      delete next[setIdx];
+      return next;
+    });
   };
 
-  const stepRepsForSet = (setIdx: number, delta: number, fallbackRep = 10) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const current = parseInt(tempReps[setIdx], 10) || fallbackRep;
-    const next = Math.max(1, current + delta);
-    onUpdateRep(setIdx, next.toString());
+  const clearAllWeightDrafts = () => {
+    setWeightDrafts({});
   };
 
-  const handleToggleOrCommitSet = (setIdx: number) => {
-    setWeightDraft(null);
-    const isAlreadyCompleted = Boolean(
-      tempReps[setIdx] && tempReps[setIdx].trim() !== '' && tempReps[setIdx] !== '0'
-    );
-
-    const isUncheckingOtherRow = isAlreadyCompleted && setIdx !== activeSetIndex;
-    if (!isUncheckingOtherRow) {
+  const handleToggleCheck = (setIdx: number) => {
+    handleWeightBlur(setIdx);
+    const becameCompleted = onToggleSetCompleted(setIdx);
+    if (becameCompleted) {
       setRestSeconds(120);
       setTimerRunning(true);
     }
-
-    // Always commit/persist to store (fixes silent persistence bug when reps were typed manually)
-    onCommitActiveSet(setIdx);
   };
 
-  const completedSetsCount = tempReps.filter(
-    (r) => r && r.trim() !== '' && r.trim() !== '0'
-  ).length;
-  const allSetsCompleted = tempReps.length > 0 && completedSetsCount === tempReps.length;
-  const mainStepDelta = weightUnit === 'kg' ? 2.5 : 5;
+  const completedSetsCount = completedSets.filter(Boolean).length;
+  const allSetsCompleted = completedSets.length > 0 && completedSetsCount === completedSets.length;
 
   return {
     restSeconds,
     timerRunning,
-    showRpePicker,
-    setShowRpePicker,
     weightUnit,
     completedSetsCount,
     allSetsCompleted,
-    mainStepDelta,
     formatDisplayWeight,
-    getDisplayWeightForSet,
-    clearWeightDraft: () => setWeightDraft(null),
+    getWeightInputValue,
     toggleWeightUnit,
     adjustTimer,
     resetTimer,
     toggleTimer,
-    handleWeightTextChangeForSet,
-    stepWeightForSet,
-    stepRepsForSet,
-    handleToggleOrCommitSet,
+    handleWeightChange,
+    handleWeightBlur,
+    clearAllWeightDrafts,
+    handleToggleCheck,
   };
 }

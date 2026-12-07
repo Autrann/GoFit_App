@@ -58,6 +58,7 @@ export interface WorkoutExerciseLog {
   reps?: string[];
   weights?: string[];
   rpes?: string[];
+  completed?: boolean[];
 }
 
 export interface WorkoutDayLog {
