@@ -42,10 +42,8 @@ export default function ProfileScreen() {
     activeExercise,
     tempSetsCount,
     tempReps,
-    setTempReps,
     tempWeights,
     tempRpes,
-    setTempRpes,
     activeSetIndex,
     setActiveSetIndex,
     savingExercise,
@@ -60,6 +58,8 @@ export default function ProfileScreen() {
     handleUpdateWeightAndGoal,
     openExerciseModal,
     handleSetsCountChange,
+    updateRep,
+    updateRpe,
     handleUpdateWeightWithCarryOver,
     selectSetIndexWithCarryOver,
     commitActiveSet,
@@ -148,17 +148,9 @@ export default function ProfileScreen() {
         activeSetIndex={activeSetIndex}
         savingExercise={savingExercise}
         onSelectSetIndex={selectSetIndexWithCarryOver}
-        onUpdateRep={(idx, val) => {
-          const r = [...tempReps];
-          r[idx] = val;
-          setTempReps(r);
-        }}
+        onUpdateRep={updateRep}
         onUpdateWeight={handleUpdateWeightWithCarryOver}
-        onUpdateRpe={(idx, val) => {
-          const rp = [...tempRpes];
-          rp[idx] = val;
-          setTempRpes(rp);
-        }}
+        onUpdateRpe={updateRpe}
         onAddExtraSet={() => {
           const next = (parseInt(tempSetsCount, 10) || 0) + 1;
           handleSetsCountChange(next);
