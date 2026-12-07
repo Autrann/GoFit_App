@@ -8,6 +8,8 @@ import { auth } from './src/config/firebase';
 import AuthScreen from './src/screens/AuthScreen';
 import MainTabNavigator from './src/navigation/MainTabNavigator';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
+import { initFirebaseSync, stopFirebaseSync } from './src/services/firestoreSync';
+import { useGoFitStore } from './src/store/useGoFitStore';
 
 function RootNavigator({ user, loading }: { user: User | null; loading: boolean }) {
   const { isDark, colors, kStyles } = useTheme();
@@ -36,9 +38,18 @@ export default function App() {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
+      if (currentUser) {
+        initFirebaseSync(currentUser.uid);
+      } else {
+        stopFirebaseSync();
+        useGoFitStore.getState().resetForUser(null);
+      }
       setLoading(false);
     });
-    return unsubscribe;
+    return () => {
+      unsubscribe();
+      stopFirebaseSync();
+    };
   }, []);
 
   return (

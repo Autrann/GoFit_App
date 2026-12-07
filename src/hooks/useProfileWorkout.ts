@@ -1,17 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Alert } from 'react-native';
-import { doc, getDoc, updateDoc, setDoc, collection, onSnapshot } from 'firebase/firestore';
 import * as Haptics from 'expo-haptics';
 
-import { auth, db } from '../config/firebase';
 import { ThemeColors } from '../theme/colors';
 import { DAYS_FROM_SUNDAY } from '../constants/appConstants';
+import { flushPendingSync } from '../services/firestoreSync';
+import { useGoFitStore } from '../store/useGoFitStore';
 import { calculateWeightStageAnalytics, calculateExerciseVolume } from '../utils/analytics';
 import {
-  UserData,
-  Routine,
-  WeightEntry,
-  WorkoutDayLog,
   ExerciseStatusInfo,
   WorkoutSummary,
   WeightGoalType,
@@ -19,29 +15,37 @@ import {
 import { useSetLoggingSession } from './useSetLoggingSession';
 
 export function useProfileWorkout(k: ThemeColors) {
-  const [userData, setUserData] = useState<UserData | null>(null);
-  const [routine, setRoutine] = useState<Routine | null>(null);
-  const [weightLogs, setWeightLogs] = useState<WeightEntry[]>([]);
-  const [loading, setLoading] = useState(true);
+  const userData = useGoFitStore((s) => s.userProfile);
+  const routine = useGoFitStore((s) => s.routine);
+  const weightLogs = useGoFitStore((s) => s.weightLogs);
+  const workoutLog = useGoFitStore((s) => s.todayWorkoutLog);
+  const workoutHistory = useGoFitStore((s) => s.workoutHistory);
+  const dateString = useGoFitStore((s) => s.todayDate);
+  const hasHydrated = useGoFitStore((s) => s.hasHydrated);
+  const isSyncInitialized = useGoFitStore((s) => s.isSyncInitialized);
 
-  const today = new Date();
+  const setTodayWaterLitersLocal = useGoFitStore((s) => s.setTodayWaterLitersLocal);
+  const updateUserProfileLocal = useGoFitStore((s) => s.updateUserProfileLocal);
+  const updateWeightAndGoalLocal = useGoFitStore((s) => s.updateWeightAndGoalLocal);
+  const finishTodayWorkoutLocal = useGoFitStore((s) => s.finishTodayWorkoutLocal);
+
+  const today = useMemo(() => new Date(), [dateString]);
   const todayIndex = today.getDay();
   const todayName = DAYS_FROM_SUNDAY[todayIndex];
   const tomorrowName = DAYS_FROM_SUNDAY[(todayIndex + 1) % 7];
-  const dateString = today.toISOString().split('T')[0];
 
-  const lastWeekDate = new Date(today);
-  lastWeekDate.setDate(lastWeekDate.getDate() - 7);
-  const lastWeekString = lastWeekDate.toISOString().split('T')[0];
+  const lastWeekString = useMemo(() => {
+    const d = new Date(today);
+    d.setDate(d.getDate() - 7);
+    return d.toISOString().split('T')[0];
+  }, [today]);
+
+  const lastWeekLog = useMemo(
+    () => workoutHistory.find((l) => l.date === lastWeekString) || null,
+    [workoutHistory, lastWeekString]
+  );
 
   const [isLogging, setIsLogging] = useState(false);
-  const [workoutLog, setWorkoutLog] = useState<WorkoutDayLog>({
-    finished: false,
-    exercises: {},
-    waterLiters: 0,
-  });
-  const [lastWeekLog, setLastWeekLog] = useState<WorkoutDayLog | null>(null);
-
   const [isProfileModalVisible, setProfileModalVisible] = useState(false);
   const [tempWeight, setTempWeight] = useState('');
   const [tempTargetWeight, setTempTargetWeight] = useState('');
@@ -49,77 +53,35 @@ export function useProfileWorkout(k: ThemeColors) {
   const [isWeightInputOpen, setIsWeightInputOpen] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
 
-  const setLoggingSession = useSetLoggingSession({
-    dateString,
-    workoutLog,
-    lastWeekLog,
-  });
+  const loading = !hasHydrated && !isSyncInitialized && !userData;
+
+  const setLoggingSession = useSetLoggingSession({ lastWeekLog });
+
+  // Sync weight editor drafts only when editor is closed (prevents clobbering active typing)
+  useEffect(() => {
+    if (isWeightInputOpen || !userData) return;
+    if (userData.weight) setTempWeight(userData.weight.toString());
+    if (userData.targetWeight) {
+      setTempTargetWeight(userData.targetWeight.toString());
+      setTempMaintainMode(false);
+    } else {
+      setTempTargetWeight('');
+      setTempMaintainMode(userData.weightGoalType === 'maintain');
+    }
+  }, [userData, isWeightInputOpen]);
 
   useEffect(() => {
-    const user = auth.currentUser;
-    if (!user) return;
-
-    const unsubUser = onSnapshot(doc(db, 'users', user.uid), (docSnap) => {
-      if (docSnap.exists()) {
-        const data = docSnap.data() as UserData;
-        setUserData(data);
-        if (data.weight) setTempWeight(data.weight.toString());
-        if (data.targetWeight) {
-          setTempTargetWeight(data.targetWeight.toString());
-          setTempMaintainMode(false);
-        } else {
-          setTempTargetWeight('');
-          setTempMaintainMode(data.weightGoalType === 'maintain');
-        }
-      }
-    });
-
-    const unsubRoutine = onSnapshot(doc(db, 'users', user.uid, 'data', 'routine'), (docSnap) => {
-      if (docSnap.exists()) setRoutine(docSnap.data() as Routine);
-    });
-
-    const unsubLog = onSnapshot(doc(db, 'users', user.uid, 'workout_logs', dateString), (docSnap) => {
-      if (docSnap.exists()) {
-        const logData = docSnap.data() as WorkoutDayLog;
-        setWorkoutLog({ finished: false, exercises: {}, waterLiters: 0, ...logData });
-        if (logData.finished) setIsLogging(false);
-      } else {
-        setWorkoutLog({ finished: false, exercises: {}, waterLiters: 0 });
-      }
-    });
-
-    const unsubWeightLogs = onSnapshot(collection(db, 'users', user.uid, 'weight_logs'), (snap) => {
-      const logs = snap.docs
-        .map((d) => ({
-          date: d.id,
-          weight: parseFloat(d.data().weight) || 0,
-        }))
-        .filter((item) => item.weight > 0)
-        .sort((a, b) => a.date.localeCompare(b.date));
-      setWeightLogs(logs);
-    });
-
-    const fetchLastWeek = async () => {
-      const lwSnap = await getDoc(doc(db, 'users', user.uid, 'workout_logs', lastWeekString));
-      if (lwSnap.exists()) setLastWeekLog(lwSnap.data() as WorkoutDayLog);
-      setLoading(false);
-    };
-    fetchLastWeek();
-
-    return () => {
-      unsubUser();
-      unsubRoutine();
-      unsubLog();
-      unsubWeightLogs();
-    };
-  }, [dateString, lastWeekString]);
+    if (workoutLog.finished) {
+      setIsLogging(false);
+    }
+  }, [workoutLog.finished]);
 
   const handleSelectAvatar = async (avatarKey: string) => {
     setSavingSettings(true);
     try {
-      const user = auth.currentUser;
-      if (user) await updateDoc(doc(db, 'users', user.uid), { avatarId: avatarKey });
+      updateUserProfileLocal({ avatarId: avatarKey });
       setProfileModalVisible(false);
+      await flushPendingSync('userProfile');
     } catch {
       Alert.alert('Error', 'No se pudo actualizar el avatar.');
     } finally {
@@ -127,18 +89,8 @@ export function useProfileWorkout(k: ThemeColors) {
     }
   };
 
-  const handleUpdateWaterLiters = async (newLiters: number) => {
-    const user = auth.currentUser;
-    if (!user) return;
-    try {
-      await setDoc(
-        doc(db, 'users', user.uid, 'workout_logs', dateString),
-        { waterLiters: newLiters },
-        { merge: true }
-      );
-    } catch {
-      // Ignorar fallo transitorio de red
-    }
+  const handleUpdateWaterLiters = (newLiters: number) => {
+    setTodayWaterLitersLocal(newLiters);
   };
 
   const handleUpdateWeightAndGoal = async () => {
@@ -149,56 +101,55 @@ export function useProfileWorkout(k: ThemeColors) {
     }
 
     const numericTarget = parseFloat(tempTargetWeight.replace(',', '.'));
-    if (!tempMaintainMode && tempTargetWeight.trim() !== '' && (isNaN(numericTarget) || numericTarget <= 0)) {
+    if (
+      !tempMaintainMode &&
+      tempTargetWeight.trim() !== '' &&
+      (isNaN(numericTarget) || numericTarget <= 0)
+    ) {
       Alert.alert('Error', 'Ingresa un peso objetivo válido o activa "Mantener mi peso".');
       return;
     }
 
     setSavingSettings(true);
     try {
-      const user = auth.currentUser;
-      if (user) {
-        const timestamp = new Date().toISOString();
-        const hasValidTarget =
-          !tempMaintainMode &&
-          tempTargetWeight.trim() !== '' &&
-          !isNaN(numericTarget) &&
-          numericTarget !== numericWeight;
+      const timestamp = new Date().toISOString();
+      const hasValidTarget =
+        !tempMaintainMode &&
+        tempTargetWeight.trim() !== '' &&
+        !isNaN(numericTarget) &&
+        numericTarget !== numericWeight;
 
-        const newGoalType: WeightGoalType = !hasValidTarget
-          ? 'maintain'
-          : numericTarget < numericWeight
-          ? 'lose'
-          : 'gain';
+      const newGoalType: WeightGoalType = !hasValidTarget
+        ? 'maintain'
+        : numericTarget < numericWeight
+        ? 'lose'
+        : 'gain';
 
-        const prevTarget = userData?.targetWeight ? parseFloat(userData.targetWeight) : null;
-        const targetChanged = hasValidTarget && prevTarget !== numericTarget;
-        const startWeightToSave =
-          targetChanged || !userData?.startWeight
-            ? (userData?.weight || numericWeight).toString()
-            : userData.startWeight;
+      const prevTarget = userData?.targetWeight ? parseFloat(userData.targetWeight) : null;
+      const targetChanged = hasValidTarget && prevTarget !== numericTarget;
+      const startWeightToSave =
+        targetChanged || !userData?.startWeight
+          ? (userData?.weight || numericWeight).toString()
+          : userData.startWeight;
 
-        await updateDoc(doc(db, 'users', user.uid), {
+      updateWeightAndGoalLocal(
+        {
           weight: numericWeight.toString(),
           startWeight: startWeightToSave,
           targetWeight: hasValidTarget ? numericTarget.toString() : null,
           weightGoalType: newGoalType,
           lastWeightUpdate: timestamp,
-        });
+        },
+        {
+          date: dateString,
+          weight: numericWeight,
+          updatedAt: timestamp,
+        }
+      );
 
-        await setDoc(
-          doc(db, 'users', user.uid, 'weight_logs', dateString),
-          {
-            weight: numericWeight,
-            date: dateString,
-            updatedAt: timestamp,
-          },
-          { merge: true }
-        );
-
-        setIsWeightInputOpen(false);
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      }
+      setIsWeightInputOpen(false);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      await flushPendingSync('userProfile');
     } catch {
       Alert.alert('Error', 'No se pudo actualizar la información de peso.');
     } finally {
@@ -235,8 +186,6 @@ export function useProfileWorkout(k: ThemeColors) {
         {
           text: 'Sí, terminar',
           onPress: async () => {
-            const user = auth.currentUser;
-            if (!user) return;
             let newStreak = userData?.streak || 0;
             const yDate = new Date(today);
             yDate.setDate(yDate.getDate() - 1);
@@ -245,8 +194,8 @@ export function useProfileWorkout(k: ThemeColors) {
             if (userData?.lastWorkoutDate === yesterdayStr) newStreak += 1;
             else if (userData?.lastWorkoutDate !== dateString) newStreak = 1;
 
-            await setDoc(doc(db, 'users', user.uid, 'workout_logs', dateString), { finished: true }, { merge: true });
-            await updateDoc(doc(db, 'users', user.uid), { streak: newStreak, lastWorkoutDate: dateString });
+            finishTodayWorkoutLocal(newStreak, dateString);
+            await flushPendingSync('all');
           },
         },
       ]
@@ -290,7 +239,8 @@ export function useProfileWorkout(k: ThemeColors) {
   const todayPlan = routine ? routine[todayName] : null;
   const tomorrowPlan = routine ? routine[tomorrowName] : null;
   const totalExercisesCount = todayPlan?.exercises?.length || 0;
-  const activeExIndex = todayPlan?.exercises?.findIndex((e) => e.id === setLoggingSession.activeExercise?.id) ?? 0;
+  const activeExIndex =
+    todayPlan?.exercises?.findIndex((e) => e.id === setLoggingSession.activeExercise?.id) ?? 0;
 
   const prevWeightDiff =
     weightLogs.length >= 2

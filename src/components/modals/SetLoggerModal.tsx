@@ -64,11 +64,12 @@ export default function SetLoggerModal({
     showRpePicker,
     setShowRpePicker,
     weightUnit,
-    localWeights,
     completedSetsCount,
     allSetsCompleted,
     mainStepDelta,
     formatDisplayWeight,
+    getDisplayWeightForSet,
+    clearWeightDraft,
     toggleWeightUnit,
     adjustTimer,
     resetTimer,
@@ -83,7 +84,6 @@ export default function SetLoggerModal({
     tempReps,
     tempWeights,
     activeSetIndex,
-    onSelectSetIndex,
     onUpdateRep,
     onUpdateWeight,
     onCommitActiveSet,
@@ -158,7 +158,7 @@ export default function SetLoggerModal({
                 isCompleted={isCompleted}
                 repValue={rep}
                 rpeValue={tempRpes[idx] || '8.5'}
-                weightValue={localWeights[idx] ?? ''}
+                weightValue={getDisplayWeightForSet(idx)}
                 weightUnit={weightUnit}
                 prevWeightLabel={prevW}
                 prevRepsLabel={prevR}
@@ -183,9 +183,12 @@ export default function SetLoggerModal({
               isCompleted={isCompleted}
               prevWeightLabel={prevW}
               prevRepsLabel={prevR}
-              weightValue={localWeights[idx] ?? ''}
+              weightValue={getDisplayWeightForSet(idx)}
               repValue={rep}
-              onFocusRow={() => onSelectSetIndex(idx)}
+              onFocusRow={() => {
+                clearWeightDraft();
+                onSelectSetIndex(idx);
+              }}
               onWeightChange={(text) => handleWeightTextChangeForSet(idx, text)}
               onRepChange={(val) => onUpdateRep(idx, val)}
               onApplyPrevious={() => handleApplyPreviousToSet(idx, prevW, prevR)}

@@ -1,21 +1,24 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Alert } from 'react-native';
-import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import * as Haptics from 'expo-haptics';
 
-import { auth, db } from '../config/firebase';
 import {
   DAYS_FROM_MONDAY,
   defaultDayPlan,
-  initialRoutine,
 } from '../constants/appConstants';
-import { Exercise, DayPlan, Routine, UserData } from '../types';
+import { flushPendingSync } from '../services/firestoreSync';
+import { useGoFitStore } from '../store/useGoFitStore';
+import { Exercise, DayPlan, Routine } from '../types';
 
 export function useRoutinePlanner() {
-  const [userData, setUserData] = useState<UserData | null>(null);
-  const [routine, setRoutine] = useState<Routine>(initialRoutine);
+  const userData = useGoFitStore((s) => s.userProfile);
+  const routine = useGoFitStore((s) => s.routine);
+  const hasHydrated = useGoFitStore((s) => s.hasHydrated);
+  const isSyncInitialized = useGoFitStore((s) => s.isSyncInitialized);
+  const setRoutineLocal = useGoFitStore((s) => s.setRoutineLocal);
+  const updateRoutineDayLocal = useGoFitStore((s) => s.updateRoutineDayLocal);
+
   const [activeDay, setActiveDay] = useState<string>('Lunes');
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
 
@@ -23,36 +26,13 @@ export function useRoutinePlanner() {
   const [previewExercise, setPreviewExercise] = useState<Exercise | null>(null);
   const [isSuggestionVisible, setSuggestionVisible] = useState(false);
 
-  useEffect(() => {
-    const user = auth.currentUser;
-    if (!user) {
-      setLoading(false);
-      return;
-    }
-    const unsubUser = onSnapshot(doc(db, 'users', user.uid), (docSnap) => {
-      if (docSnap.exists()) setUserData(docSnap.data() as UserData);
-    });
-
-    const fetchRoutine = async () => {
-      try {
-        const docSnap = await getDoc(doc(db, 'users', user.uid, 'data', 'routine'));
-        if (docSnap.exists()) {
-          setRoutine({ ...initialRoutine, ...(docSnap.data() as Routine) });
-        }
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchRoutine();
-    return () => unsubUser();
-  }, []);
+  const loading = !hasHydrated && !isSyncInitialized && !userData;
 
   const handleSaveRoutine = async () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setSaving(true);
     try {
-      const user = auth.currentUser;
-      if (user) await setDoc(doc(db, 'users', user.uid, 'data', 'routine'), routine);
+      await flushPendingSync('routine');
       setIsEditing(false);
     } finally {
       setSaving(false);
@@ -78,32 +58,31 @@ export function useRoutinePlanner() {
       [activeDay]: clonedPlan,
     };
 
-    setRoutine(updatedRoutine);
+    setRoutineLocal(updatedRoutine);
 
     try {
-      const user = auth.currentUser;
-      if (user) {
-        await setDoc(doc(db, 'users', user.uid, 'data', 'routine'), updatedRoutine);
-      }
+      await flushPendingSync('routine');
     } catch {
       Alert.alert('Error', 'Se copió en pantalla pero hubo un problema al sincronizar.');
     }
   };
 
   const updateActiveDay = (updates: Partial<DayPlan>) => {
-    setRoutine((prev) => ({ ...prev, [activeDay]: { ...prev[activeDay], ...updates } }));
+    updateRoutineDayLocal(activeDay, updates);
   };
 
   const toggleMuscle = (muscle: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const current = routine[activeDay].muscles || [];
-    const next = current.includes(muscle) ? current.filter((m) => m !== muscle) : [...current, muscle];
+    const current = routine[activeDay]?.muscles || [];
+    const next = current.includes(muscle)
+      ? current.filter((m) => m !== muscle)
+      : [...current, muscle];
     updateActiveDay({ muscles: next });
   };
 
   const handleAddExercise = () => {
     if (!previewExercise) return;
-    const current = routine[activeDay].exercises || [];
+    const current = routine[activeDay]?.exercises || [];
     if (!current.find((e) => e.id === previewExercise.id)) {
       updateActiveDay({ exercises: [...current, previewExercise] });
     }
@@ -112,36 +91,31 @@ export function useRoutinePlanner() {
   };
 
   const handleAddCustomExerciseToDay = async (newExercise: Exercise) => {
-    const currentExercises = routine[activeDay].exercises || [];
-    const currentMuscles = routine[activeDay].muscles || [];
+    const currentExercises = routine[activeDay]?.exercises || [];
+    const currentMuscles = routine[activeDay]?.muscles || [];
 
     const updatedMuscles = currentMuscles.includes(newExercise.muscle)
       ? currentMuscles
       : [...currentMuscles, newExercise.muscle];
 
     const updatedDayPlan: DayPlan = {
-      ...routine[activeDay],
+      ...(routine[activeDay] || defaultDayPlan),
       isRest: false,
       muscles: updatedMuscles,
       exercises: [...currentExercises, newExercise],
     };
 
-    const updatedRoutine: Routine = {
+    setRoutineLocal({
       ...routine,
       [activeDay]: updatedDayPlan,
-    };
+    });
 
-    setRoutine(updatedRoutine);
-
-    const user = auth.currentUser;
-    if (user) {
-      await setDoc(doc(db, 'users', user.uid, 'data', 'routine'), updatedRoutine);
-    }
+    await flushPendingSync('routine');
   };
 
   const handleRemoveExercise = (exerciseId: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-    const current = routine[activeDay].exercises || [];
+    const current = routine[activeDay]?.exercises || [];
     updateActiveDay({ exercises: current.filter((e) => e.id !== exerciseId) });
   };
 
