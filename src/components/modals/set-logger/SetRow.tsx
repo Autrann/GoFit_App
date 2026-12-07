@@ -6,12 +6,14 @@ import { useTheme } from '../../../context/ThemeContext';
 
 interface SetRowProps {
   setIndex: number;
+  isFocused: boolean;
   isCompleted: boolean;
   prevWeightLabel: string;
   prevRepsLabel: string;
   weightUnit: 'kg' | 'lbs';
   weightValue: string;
   repValue: string;
+  onFocusRow: () => void;
   onWeightChange: (val: string) => void;
   onWeightBlur: () => void;
   onRepChange: (val: string) => void;
@@ -21,12 +23,14 @@ interface SetRowProps {
 
 export default function SetRow({
   setIndex,
+  isFocused,
   isCompleted,
   prevWeightLabel,
   prevRepsLabel,
   weightUnit,
   weightValue,
   repValue,
+  onFocusRow,
   onWeightChange,
   onWeightBlur,
   onRepChange,
@@ -41,37 +45,66 @@ export default function SetRow({
     ? `${prevWeightLabel || '0'}${weightUnit} × ${prevRepsLabel || '0'}`
     : '—';
 
+  const rowBg = isCompleted
+    ? c.accentSoft
+    : isFocused
+    ? c.surfaceElevated
+    : c.surface;
+
+  const rowBorderColor = isFocused
+    ? isCompleted
+      ? c.accent
+      : c.info
+    : isCompleted
+    ? c.accentBorder
+    : c.borderSubtle;
+
+  const badgeBg = isCompleted
+    ? c.accent
+    : isFocused
+    ? c.info
+    : c.surfaceElevated;
+
+  const badgeTextColor = isCompleted || isFocused ? c.accentText : c.textSecondary;
+
+  const inputBg = isFocused && !isCompleted ? c.surface : c.surfaceElevated;
+  const inputBorderColor = isFocused
+    ? isCompleted
+      ? c.accent
+      : c.info
+    : isCompleted
+    ? c.accentBorder
+    : c.border;
+
   return (
     <View
       style={[
         styles.row,
         {
-          backgroundColor: isCompleted ? c.accentSoft : c.surface,
-          borderColor: isCompleted ? c.accentBorder : c.borderSubtle,
+          backgroundColor: rowBg,
+          borderColor: rowBorderColor,
+          borderWidth: isFocused ? 1.5 : 1,
         },
       ]}
     >
       {/* 1. Set # */}
-      <View style={styles.colSet}>
-        <View
-          style={[
-            styles.setNumberBadge,
-            {
-              backgroundColor: isCompleted ? c.accent : c.surfaceElevated,
-            },
-          ]}
-        >
+      <TouchableOpacity
+        style={styles.colSet}
+        activeOpacity={0.7}
+        onPress={onFocusRow}
+      >
+        <View style={[styles.setNumberBadge, { backgroundColor: badgeBg }]}>
           <Text
             style={[
               styles.setNumberText,
               tokens.typography.tabularNums,
-              { color: isCompleted ? c.accentText : c.textSecondary },
+              { color: badgeTextColor },
             ]}
           >
             {setIndex + 1}
           </Text>
         </View>
-      </View>
+      </TouchableOpacity>
 
       {/* 2. Previous */}
       <TouchableOpacity
@@ -80,6 +113,7 @@ export default function SetRow({
         activeOpacity={0.6}
         onPress={() => {
           Haptics.selectionAsync();
+          onFocusRow();
           onApplyPrevious();
         }}
       >
@@ -102,13 +136,14 @@ export default function SetRow({
             styles.input,
             tokens.typography.numberInput,
             {
-              backgroundColor: c.surfaceElevated,
+              backgroundColor: inputBg,
               color: c.textPrimary,
-              borderColor: isCompleted ? c.accentBorder : c.border,
+              borderColor: inputBorderColor,
             },
           ]}
           keyboardType="decimal-pad"
           value={weightValue}
+          onFocus={onFocusRow}
           onChangeText={onWeightChange}
           onBlur={onWeightBlur}
           placeholder={prevWeightLabel || '0'}
@@ -124,13 +159,14 @@ export default function SetRow({
             styles.input,
             tokens.typography.numberInput,
             {
-              backgroundColor: c.surfaceElevated,
+              backgroundColor: inputBg,
               color: c.textPrimary,
-              borderColor: isCompleted ? c.accentBorder : c.border,
+              borderColor: inputBorderColor,
             },
           ]}
           keyboardType="numeric"
           value={repValue}
+          onFocus={onFocusRow}
           onChangeText={(val) => onRepChange(val.replace(/[^0-9]/g, ''))}
           placeholder={prevRepsLabel || '10'}
           placeholderTextColor={c.textTertiary}
@@ -145,7 +181,7 @@ export default function SetRow({
             styles.checkBtn,
             {
               backgroundColor: isCompleted ? c.accent : c.surfaceElevated,
-              borderColor: isCompleted ? c.accent : c.border,
+              borderColor: isCompleted ? c.accent : isFocused ? c.info : c.border,
             },
           ]}
           onPress={onToggleComplete}
@@ -156,7 +192,7 @@ export default function SetRow({
           <Ionicons
             name="checkmark"
             size={18}
-            color={isCompleted ? c.accentText : c.textTertiary}
+            color={isCompleted ? c.accentText : isFocused ? c.info : c.textTertiary}
           />
         </TouchableOpacity>
       </View>
@@ -172,7 +208,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     borderRadius: 12,
     marginBottom: 8,
-    borderWidth: 1,
   },
   colSet: {
     width: 34,
