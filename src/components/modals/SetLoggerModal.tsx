@@ -1,16 +1,21 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  ScrollView,
+  ActivityIndicator,
+  StyleSheet,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '../../context/ThemeContext';
 import { Exercise, WorkoutExerciseLog } from '../../types';
 import { useSetLoggerModal } from '../../hooks/useSetLoggerModal';
 import GoFitBottomSheet from '../common/GoFitBottomSheet';
-import KineticButton from '../common/KineticButton';
 import RestTimerBar from './set-logger/RestTimerBar';
 import SetLoggerHeader from './set-logger/SetLoggerHeader';
-import ActiveSetCard from './set-logger/ActiveSetCard';
-import CompactSetRow from './set-logger/CompactSetRow';
+import SetRow from './set-logger/SetRow';
 
 interface SetLoggerModalProps {
   visible: boolean;
@@ -19,19 +24,17 @@ interface SetLoggerModalProps {
   totalExercisesCount: number;
   routineTitle?: string;
   prevExData?: WorkoutExerciseLog | null;
-  tempSetsCount: string;
-  tempReps: string[];
-  tempWeights: string[];
-  tempRpes: string[];
-  activeSetIndex: number;
+  setsCount: number;
+  reps: string[];
+  weights: string[];
+  completedSets: boolean[];
   savingExercise: boolean;
-  onSelectSetIndex: (index: number) => void;
   onUpdateRep: (index: number, val: string) => void;
-  onUpdateWeight: (index: number, val: string) => void;
-  onUpdateRpe: (index: number, val: string) => void;
+  onUpdateWeight: (index: number, kgVal: string) => void;
+  onApplyPreviousToSet: (index: number, prevWeightKg: string, prevRepsVal: string) => void;
   onAddExtraSet: () => void;
   onRemoveLastSet: () => void;
-  onCommitActiveSet: (targetIndex?: number) => void;
+  onToggleSetCompleted: (index: number) => boolean;
   onSaveExercise: (skipped?: boolean) => void;
 }
 
@@ -42,67 +45,52 @@ export default function SetLoggerModal({
   totalExercisesCount,
   routineTitle,
   prevExData,
-  tempSetsCount,
-  tempReps,
-  tempWeights,
-  tempRpes,
-  activeSetIndex,
+  setsCount,
+  reps,
+  weights,
+  completedSets,
   savingExercise,
-  onSelectSetIndex,
   onUpdateRep,
   onUpdateWeight,
-  onUpdateRpe,
+  onApplyPreviousToSet,
   onAddExtraSet,
   onRemoveLastSet,
-  onCommitActiveSet,
+  onToggleSetCompleted,
   onSaveExercise,
 }: SetLoggerModalProps) {
-  const { colors: k } = useTheme();
+  const { tokens } = useTheme();
+  const c = tokens.colors;
+
   const {
     restSeconds,
     timerRunning,
-    showRpePicker,
-    setShowRpePicker,
     weightUnit,
     completedSetsCount,
     allSetsCompleted,
-    mainStepDelta,
     formatDisplayWeight,
-    getDisplayWeightForSet,
-    clearWeightDraft,
+    getWeightInputValue,
     toggleWeightUnit,
     adjustTimer,
     resetTimer,
     toggleTimer,
-    handleWeightTextChangeForSet,
-    stepWeightForSet,
-    stepRepsForSet,
-    handleToggleOrCommitSet,
+    handleWeightChange,
+    handleWeightBlur,
+    clearAllWeightDrafts,
+    handleToggleCheck,
   } = useSetLoggerModal({
     visible,
     activeExercise,
-    tempReps,
-    tempWeights,
-    activeSetIndex,
-    onUpdateRep,
+    weights,
+    completedSets,
     onUpdateWeight,
-    onCommitActiveSet,
+    onToggleSetCompleted,
   });
-
-  const handleApplyPreviousToSet = (idx: number, prevW: string, prevR: string) => {
-    if (prevW !== '--') {
-      handleWeightTextChangeForSet(idx, prevW);
-    }
-    if (prevR !== '--') {
-      onUpdateRep(idx, prevR);
-    }
-  };
 
   return (
     <GoFitBottomSheet
       visible={visible}
       onClose={() => onSaveExercise(false)}
-      backgroundColor={k.surfaceLow}
+      backgroundColor={c.bg}
       noPadding={true}
     >
       <SetLoggerHeader
@@ -110,9 +98,7 @@ export default function SetLoggerModal({
         activeExIndex={activeExIndex}
         totalExercisesCount={totalExercisesCount}
         routineTitle={routineTitle}
-        prevExData={prevExData}
         weightUnit={weightUnit}
-        formatDisplayWeight={formatDisplayWeight}
         onToggleWeightUnit={toggleWeightUnit}
         onClose={() => onSaveExercise(false)}
       />
@@ -131,114 +117,107 @@ export default function SetLoggerModal({
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Encabezado limpio de 5 columnas */}
+        {/* Minimalist 5-column header */}
         <View style={styles.tableHeadRow}>
-          <Text style={[styles.thText, styles.colSerie, { color: k.textMuted }]}>SERIE</Text>
-          <Text style={[styles.thText, styles.colPrev, { color: k.textMuted }]}>ANTERIOR</Text>
-          <Text style={[styles.thText, styles.colInput, { color: k.textMuted }]}>
-            PESO ({weightUnit.toUpperCase()})
+          <Text style={[styles.thText, styles.colSet, { color: c.textTertiary }]}>SET</Text>
+          <Text style={[styles.thText, styles.colPrev, { color: c.textTertiary }]}>PREV</Text>
+          <Text style={[styles.thText, styles.colInput, { color: c.textTertiary }]}>
+            {weightUnit.toUpperCase()}
           </Text>
-          <Text style={[styles.thText, styles.colInput, { color: k.textMuted }]}>REPS</Text>
-          <Text style={[styles.thText, styles.colCheck, { color: k.textMuted }]}>LISTO</Text>
+          <Text style={[styles.thText, styles.colInput, { color: c.textTertiary }]}>REPS</Text>
+          <Text style={[styles.thText, styles.colCheck, { color: c.textTertiary }]}>✓</Text>
         </View>
 
-        {tempReps.map((rep, idx) => {
-          const isFocused = idx === activeSetIndex;
-          const isCompleted = rep.trim() !== '' && rep.trim() !== '0';
-          const rawPrevW = prevExData?.weights?.[idx] || prevExData?.weights?.[0];
-          const prevW = rawPrevW ? formatDisplayWeight(rawPrevW) : '--';
-          const prevR = prevExData?.reps?.[idx] || prevExData?.reps?.[0] || '--';
-          const fallbackRepNum = parseInt(prevR, 10) || 10;
-
-          if (isFocused) {
-            return (
-              <ActiveSetCard
-                key={`set-${idx}`}
-                setIndex={idx}
-                isCompleted={isCompleted}
-                repValue={rep}
-                rpeValue={tempRpes[idx] || '8.5'}
-                weightValue={getDisplayWeightForSet(idx)}
-                weightUnit={weightUnit}
-                prevWeightLabel={prevW}
-                prevRepsLabel={prevR}
-                mainStepDelta={mainStepDelta}
-                showRpePicker={showRpePicker}
-                onToggleRpePicker={() => setShowRpePicker(!showRpePicker)}
-                onStepWeight={(delta) => stepWeightForSet(idx, delta)}
-                onWeightTextChange={(text) => handleWeightTextChangeForSet(idx, text)}
-                onStepReps={(delta) => stepRepsForSet(idx, delta, fallbackRepNum)}
-                onRepTextChange={(val) => onUpdateRep(idx, val)}
-                onSelectRpe={(val) => onUpdateRpe(idx, val)}
-                onApplyPrevious={() => handleApplyPreviousToSet(idx, prevW, prevR)}
-                onCommitSet={() => handleToggleOrCommitSet(idx)}
-              />
-            );
-          }
+        {reps.map((rep, idx) => {
+          const rawPrevW = prevExData?.weights?.[idx] || prevExData?.weights?.[0] || '';
+          const prevWLabel = formatDisplayWeight(rawPrevW);
+          const prevRLabel = prevExData?.reps?.[idx] || prevExData?.reps?.[0] || '';
 
           return (
-            <CompactSetRow
+            <SetRow
               key={`set-${idx}`}
               setIndex={idx}
-              isCompleted={isCompleted}
-              prevWeightLabel={prevW}
-              prevRepsLabel={prevR}
-              weightValue={getDisplayWeightForSet(idx)}
+              isCompleted={Boolean(completedSets[idx])}
+              prevWeightLabel={prevWLabel}
+              prevRepsLabel={prevRLabel}
+              weightUnit={weightUnit}
+              weightValue={getWeightInputValue(idx)}
               repValue={rep}
-              onFocusRow={() => {
-                clearWeightDraft();
-                onSelectSetIndex(idx);
-              }}
-              onWeightChange={(text) => handleWeightTextChangeForSet(idx, text)}
+              onWeightChange={(val) => handleWeightChange(idx, val)}
+              onWeightBlur={() => handleWeightBlur(idx)}
               onRepChange={(val) => onUpdateRep(idx, val)}
-              onApplyPrevious={() => handleApplyPreviousToSet(idx, prevW, prevR)}
-              onToggleComplete={() => handleToggleOrCommitSet(idx)}
+              onApplyPrevious={() => {
+                clearAllWeightDrafts();
+                onApplyPreviousToSet(idx, rawPrevW, prevRLabel);
+              }}
+              onToggleComplete={() => handleToggleCheck(idx)}
             />
           );
         })}
 
-        {/* Controles ligeros para Añadir / Quitar serie */}
+        {/* Subtle Add / Remove Set buttons */}
         <View style={styles.setModRow}>
           <TouchableOpacity
-            style={[styles.modBtn, { backgroundColor: k.surface }]}
+            style={[
+              styles.modBtn,
+              { backgroundColor: c.surface, borderColor: c.border },
+            ]}
+            activeOpacity={0.7}
             onPress={() => {
               Haptics.selectionAsync();
               onAddExtraSet();
             }}
           >
-            <Ionicons name="add" size={16} color={k.cyan} />
-            <Text style={[styles.modBtnText, { color: k.textMain }]}>Añadir serie</Text>
+            <Ionicons name="add" size={15} color={c.textPrimary} />
+            <Text style={[styles.modBtnText, { color: c.textPrimary }]}>Añadir serie</Text>
           </TouchableOpacity>
 
-          {parseInt(tempSetsCount, 10) > 1 && (
+          {setsCount > 1 && (
             <TouchableOpacity
-              style={[styles.modBtn, { backgroundColor: k.surface }]}
+              style={[
+                styles.modBtn,
+                { backgroundColor: c.surface, borderColor: c.border },
+              ]}
+              activeOpacity={0.7}
               onPress={() => {
                 Haptics.selectionAsync();
                 onRemoveLastSet();
               }}
             >
-              <Ionicons name="remove" size={16} color={k.textMuted} />
-              <Text style={[styles.modBtnText, { color: k.textMuted }]}>Quitar serie</Text>
+              <Ionicons name="remove" size={15} color={c.textSecondary} />
+              <Text style={[styles.modBtnText, { color: c.textSecondary }]}>Quitar serie</Text>
             </TouchableOpacity>
           )}
         </View>
       </ScrollView>
 
-      {/* Footer limpio con botón directo de 1 toque y opción discreta de omitir */}
-      <View style={[styles.footer, { backgroundColor: k.surface, borderTopColor: k.outline }]}>
-        <KineticButton
-          title={
-            allSetsCompleted
-              ? `GUARDAR EJERCICIO (${completedSetsCount}/${tempReps.length}) ✓`
-              : completedSetsCount > 0
-              ? `GUARDAR PROGRESO (${completedSetsCount}/${tempReps.length})`
-              : 'LISTO'
-          }
-          icon="checkmark-circle"
-          loading={savingExercise}
-          onPress={() => onSaveExercise(false)}
-        />
+      {/* Clean Footer */}
+      <View style={[styles.footer, { backgroundColor: c.surface, borderTopColor: c.border }]}>
+        <TouchableOpacity
+          style={[
+            styles.primaryBtn,
+            { backgroundColor: c.accent },
+            savingExercise && { opacity: 0.7 },
+          ]}
+          activeOpacity={0.85}
+          disabled={savingExercise}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            onSaveExercise(false);
+          }}
+        >
+          {savingExercise ? (
+            <ActivityIndicator color={c.accentText} size="small" />
+          ) : (
+            <Text style={[styles.primaryBtnText, { color: c.accentText }]}>
+              {allSetsCompleted
+                ? `Guardar (${completedSetsCount}/${reps.length})`
+                : completedSetsCount > 0
+                ? `Guardar progreso (${completedSetsCount}/${reps.length})`
+                : 'Listo'}
+            </Text>
+          )}
+        </TouchableOpacity>
 
         <TouchableOpacity
           style={styles.skipLink}
@@ -247,7 +226,7 @@ export default function SetLoggerModal({
             onSaveExercise(true);
           }}
         >
-          <Text style={[styles.skipLinkText, { color: k.textMuted }]}>
+          <Text style={[styles.skipLinkText, { color: c.textTertiary }]}>
             Omitir este ejercicio hoy
           </Text>
         </TouchableOpacity>
@@ -267,26 +246,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 10,
-    paddingBottom: 6,
+    paddingBottom: 8,
   },
   thText: {
-    fontSize: 10,
-    fontWeight: '700',
+    fontSize: 11,
+    fontWeight: '600',
     letterSpacing: 0.4,
   },
-  colSerie: {
-    width: 38,
+  colSet: {
+    width: 34,
   },
   colPrev: {
-    flex: 1.1,
+    flex: 1.25,
   },
   colInput: {
-    flex: 1.15,
+    flex: 1,
     textAlign: 'center',
   },
   colCheck: {
-    width: 44,
-    textAlign: 'right',
+    width: 42,
+    textAlign: 'center',
   },
   setModRow: {
     flexDirection: 'row',
@@ -301,18 +280,30 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 5,
     paddingVertical: 10,
-    borderRadius: 12,
+    borderRadius: 10,
+    borderWidth: 1,
   },
   modBtnText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   footer: {
-    paddingHorizontal: 18,
+    paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 24,
     gap: 8,
     borderTopWidth: 1,
+  },
+  primaryBtn: {
+    height: 46,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primaryBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
   skipLink: {
     alignSelf: 'center',
@@ -321,6 +312,6 @@ const styles = StyleSheet.create({
   },
   skipLinkText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '500',
   },
 });
