@@ -8,6 +8,7 @@ import {
   Routine,
   UserData,
   WeightEntry,
+  WeightUnit,
   WorkoutDayLog,
   WorkoutExerciseLog,
 } from '../types';
@@ -72,6 +73,7 @@ export interface GoFitState {
   todayWorkoutLog: WorkoutDayLog;
   weightLogs: WeightEntry[];
   workoutHistory: WorkoutDayLog[];
+  weightUnit: WeightUnit;
   pendingSync: PendingSyncState;
 
   // Lifecycle & flags
@@ -79,6 +81,8 @@ export interface GoFitState {
   setSyncInitialized: (initialized: boolean) => void;
   setSetLoggerActive: (active: boolean) => void;
   setRoutineDirty: (dirty: boolean) => void;
+  setWeightUnit: (unit: WeightUnit) => void;
+  toggleWeightUnit: () => void;
   ensureTodayDate: () => string;
   resetForUser: (uid: string | null) => void;
 
@@ -125,12 +129,16 @@ export const useGoFitStore = create<GoFitState>()(
       todayWorkoutLog: createEmptyTodayLog(getTodayDateString()),
       weightLogs: [],
       workoutHistory: [],
+      weightUnit: 'kg',
       pendingSync: { ...EMPTY_PENDING_SYNC },
 
       setHasHydrated: (hydrated) => set({ hasHydrated: hydrated }),
       setSyncInitialized: (initialized) => set({ isSyncInitialized: initialized }),
       setSetLoggerActive: (active) => set({ isSetLoggerActive: active }),
       setRoutineDirty: (dirty) => set({ isRoutineDirty: dirty }),
+      setWeightUnit: (unit) => set({ weightUnit: unit }),
+      toggleWeightUnit: () =>
+        set((state) => ({ weightUnit: state.weightUnit === 'kg' ? 'lbs' : 'kg' })),
 
       ensureTodayDate: () => {
         const currentToday = getTodayDateString();
@@ -437,6 +445,7 @@ export const useGoFitStore = create<GoFitState>()(
         todayWorkoutLog: state.todayWorkoutLog,
         weightLogs: state.weightLogs,
         workoutHistory: state.workoutHistory,
+        weightUnit: state.weightUnit,
         pendingSync: state.pendingSync,
       }),
       onRehydrateStorage: () => (state) => {

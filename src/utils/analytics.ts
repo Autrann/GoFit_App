@@ -15,4 +15,7 @@ export {
   extractExerciseHistory,
   analyzeExerciseOverload,
   calculateExerciseVolume,
+  calculateSessionVolumeKg,
+  analyzeMonthlyOverload,
 } from './exerciseAnalytics';
+export type { MonthlyOverloadSummary } from './exerciseAnalytics';

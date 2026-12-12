@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import * as Haptics from 'expo-haptics';
-import { Exercise, WeightUnit } from '../types';
+import { useGoFitStore } from '../store/useGoFitStore';
+import { Exercise } from '../types';
 import { formatKgToUnit, convertUnitToKgString } from '../utils/weightConversion';
 
 interface UseSetLoggerModalParams {
@@ -22,7 +23,8 @@ export function useSetLoggerModal({
 }: UseSetLoggerModalParams) {
   const [restSeconds, setRestSeconds] = useState(120);
   const [timerRunning, setTimerRunning] = useState(false);
-  const [weightUnit, setWeightUnit] = useState<WeightUnit>('kg');
+  const weightUnit = useGoFitStore((s) => s.weightUnit);
+  const toggleStoreWeightUnit = useGoFitStore((s) => s.toggleWeightUnit);
 
   // Raw string drafts keyed by set index so typing never loses decimals, cursor, or digits
   const [weightDrafts, setWeightDrafts] = useState<Record<number, string>>({});
@@ -68,7 +70,7 @@ export function useSetLoggerModal({
   const toggleWeightUnit = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setWeightDrafts({});
-    setWeightUnit((prev) => (prev === 'kg' ? 'lbs' : 'kg'));
+    toggleStoreWeightUnit();
   };
 
   const adjustTimer = (delta: number) => {

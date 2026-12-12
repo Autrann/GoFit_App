@@ -17,6 +17,11 @@ export const convertUnitToKgString = (valStr: string, unit: WeightUnit): string 
   return (num / KG_TO_LBS).toFixed(2);
 };
 
+export const convertKgNumberToUnit = (kg: number, unit: WeightUnit): number => {
+  if (unit === 'kg') return Number(kg.toFixed(1));
+  return Math.round(kg * KG_TO_LBS * 2) / 2;
+};
+
 export const formatSecondsToMMSS = (sec: number): string => {
   const m = Math.floor(sec / 60).toString().padStart(2, '0');
   const s = (sec % 60).toString().padStart(2, '0');

@@ -165,3 +165,78 @@ export const calculateExerciseVolume = (exLog?: WorkoutExerciseLog | null): numb
   }
   return vol;
 };
+
+export const calculateSessionVolumeKg = (session: ExerciseSessionEntry): number => {
+  return session.setsDetail.reduce((acc, s) => acc + s.weight * s.reps, 0);
+};
+
+export interface MonthlyOverloadSummary {
+  status: 'up_weight' | 'up_reps' | 'same' | 'down' | 'first' | 'none';
+  latest?: ExerciseSessionEntry;
+  baseline?: ExerciseSessionEntry;
+  baselineLabel: string;
+  deltaWeightKg: number;
+  deltaReps: number;
+}
+
+// Compara la última sesión contra la sesión más cercana a hace 30 días (o la primera registrada)
+export const analyzeMonthlyOverload = (
+  history: ExerciseSessionEntry[]
+): MonthlyOverloadSummary => {
+  if (history.length === 0) {
+    return {
+      status: 'none',
+      baselineLabel: 'Hace 1 mes',
+      deltaWeightKg: 0,
+      deltaReps: 0,
+    };
+  }
+
+  const latest = history[history.length - 1];
+  if (history.length === 1) {
+    return {
+      status: 'first',
+      latest,
+      baselineLabel: 'Hace 1 mes',
+      deltaWeightKg: 0,
+      deltaReps: 0,
+    };
+  }
+
+  const latestTime = new Date(`${latest.date}T12:00:00Z`).getTime();
+  const targetMonthAgo = latestTime - 30 * 24 * 60 * 60 * 1000;
+  const candidates = history.slice(0, -1);
+
+  let baseline = candidates[0];
+  let bestDist = Math.abs(new Date(`${baseline.date}T12:00:00Z`).getTime() - targetMonthAgo);
+
+  for (const entry of candidates) {
+    const dist = Math.abs(new Date(`${entry.date}T12:00:00Z`).getTime() - targetMonthAgo);
+    if (dist < bestDist) {
+      bestDist = dist;
+      baseline = entry;
+    }
+  }
+
+  const daysApart = Math.round(
+    (latestTime - new Date(`${baseline.date}T12:00:00Z`).getTime()) / (24 * 60 * 60 * 1000)
+  );
+  const baselineLabel = daysApart >= 20 ? 'Hace 1 mes' : `Inicio (${baseline.shortDate})`;
+
+  const deltaWeightKg = parseFloat((latest.maxWeight - baseline.maxWeight).toFixed(1));
+  const deltaReps = latest.bestRepsAtMax - baseline.bestRepsAtMax;
+
+  let status: MonthlyOverloadSummary['status'] = 'same';
+  if (deltaWeightKg > 0) status = 'up_weight';
+  else if (deltaWeightKg === 0 && deltaReps > 0) status = 'up_reps';
+  else if (deltaWeightKg < 0 || deltaReps < 0) status = 'down';
+
+  return {
+    status,
+    latest,
+    baseline,
+    baselineLabel,
+    deltaWeightKg,
+    deltaReps,
+  };
+};

@@ -1,66 +1,61 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, Image, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '../../context/ThemeContext';
-import { imageMap } from '../../assets/imgs/imageMap';
 import { formatReadableDate } from '../../utils/analytics';
-import { CustomPRItem, Exercise } from '../../types';
+import { convertKgNumberToUnit } from '../../utils/weightConversion';
+import { CustomPRItem, Exercise, WeightUnit } from '../../types';
 
 interface PersonalRecordsCardProps {
   customPRsList: CustomPRItem[];
+  weightUnit: WeightUnit;
   onOpenNewPR: () => void;
   onEditPR: (exercise: Exercise) => void;
 }
 
 export default function PersonalRecordsCard({
   customPRsList,
+  weightUnit,
   onOpenNewPR,
   onEditPR,
 }: PersonalRecordsCardProps) {
-  const { colors: k, kStyles } = useTheme();
+  const { tokens } = useTheme();
+  const c = tokens.colors;
 
   return (
-    <View style={[kStyles.card, { gap: 12 }]}>
-      <View style={kStyles.rowBetween}>
-        <View style={kStyles.rowAlign}>
-          <View style={[styles.trophyIconBox, { backgroundColor: 'rgba(245, 206, 83, 0.16)' }]}>
-            <Ionicons name="trophy" size={18} color={k.gold} />
-          </View>
-          <View>
-            <Text style={{ fontSize: 14, fontWeight: '900', fontStyle: 'italic', color: k.textMain }}>
-              MIS RÉCORDS PERSONALES (PRs)
-            </Text>
-            <Text style={{ fontSize: 10, color: k.textMuted }}>
-              Tus cargas máximas registradas aparte
-            </Text>
-          </View>
-        </View>
+    <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }]}>
+      <View style={styles.headerRow}>
+        <Text style={[tokens.typography.sectionLabel, { color: c.textTertiary }]}>
+          Récords personales (PR)
+        </Text>
 
         <TouchableOpacity
-          style={[styles.addPrBtn, { backgroundColor: k.limeBg }]}
+          style={[styles.addBtn, { backgroundColor: c.surfaceElevated, borderColor: c.border }]}
           onPress={() => {
             Haptics.selectionAsync();
             onOpenNewPR();
           }}
         >
-          <Ionicons name="add" size={15} color="#3a4a00" />
-          <Text style={{ fontSize: 10, fontWeight: '900', color: '#3a4a00' }}>NUEVO</Text>
+          <Ionicons name="add" size={14} color={c.textPrimary} />
+          <Text style={[styles.addBtnText, { color: c.textPrimary }]}>Nuevo</Text>
         </TouchableOpacity>
       </View>
 
       {customPRsList.length === 0 ? (
-        <View style={[styles.emptyPrBox, { backgroundColor: k.surfaceLowest }]}>
-          <Text style={[kStyles.bodyMuted, { textAlign: 'center' }]}>
-            ¿Lograste un récord personal en Press de Banca, Sentadilla o tu ejercicio favorito? Regístralo aquí para llevar tu muro de trofeos.
-          </Text>
-        </View>
+        <Text style={[tokens.typography.caption, { color: c.textSecondary }]}>
+          Guarda tus mejores marcas (1RM o récords de repeticiones) para seguirlos aquí.
+        </Text>
       ) : (
-        <View style={{ gap: 8 }}>
-          {customPRsList.map((prItem) => (
+        <View>
+          {customPRsList.map((prItem, idx) => (
             <TouchableOpacity
               key={prItem.exerciseId}
-              style={[styles.prRowCard, { backgroundColor: k.surfaceLowest, borderColor: k.outline }]}
+              style={[
+                styles.prRow,
+                idx > 0 && { borderTopWidth: 1, borderTopColor: c.borderSubtle },
+              ]}
+              activeOpacity={0.7}
               onPress={() => {
                 Haptics.selectionAsync();
                 onEditPR({
@@ -71,28 +66,33 @@ export default function PersonalRecordsCard({
                 });
               }}
             >
-              <Image
-                source={imageMap[prItem.exerciseId as keyof typeof imageMap]}
-                style={[styles.prImg, { backgroundColor: k.surfaceHighest }]}
-              />
-              <View style={{ flex: 1, marginLeft: 10 }}>
-                <Text
-                  style={{ fontSize: 13, fontWeight: '900', color: k.textMain, textTransform: 'uppercase' }}
-                  numberOfLines={1}
-                >
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.prName, { color: c.textPrimary }]} numberOfLines={1}>
                   {prItem.exerciseName}
                 </Text>
-                <Text style={{ fontSize: 10, color: k.textMuted }}>
-                  {prItem.muscle} • {formatReadableDate(prItem.date)}
+                <Text style={[styles.prMeta, { color: c.textTertiary }]}>
+                  {prItem.muscle} · {formatReadableDate(prItem.date)}
                 </Text>
               </View>
 
               <View style={{ alignItems: 'flex-end' }}>
-                <Text style={{ fontSize: 18, fontWeight: '900', fontStyle: 'italic', color: k.gold }}>
-                  {prItem.weight} KG
+                <Text
+                  style={[
+                    styles.prWeight,
+                    tokens.typography.tabularNums,
+                    { color: c.accent },
+                  ]}
+                >
+                  {convertKgNumberToUnit(prItem.weight, weightUnit)} {weightUnit}
                 </Text>
-                <Text style={{ fontSize: 10, fontWeight: '800', color: k.lime }}>
-                  × {prItem.reps} {prItem.reps === 1 ? 'REP (1RM)' : 'REPS'}
+                <Text
+                  style={[
+                    styles.prReps,
+                    tokens.typography.tabularNums,
+                    { color: c.textSecondary },
+                  ]}
+                >
+                  × {prItem.reps} {prItem.reps === 1 ? 'rep' : 'reps'}
                 </Text>
               </View>
             </TouchableOpacity>
@@ -104,31 +104,36 @@ export default function PersonalRecordsCard({
 }
 
 const styles = StyleSheet.create({
-  trophyIconBox: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
+  card: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 16,
+    gap: 10,
   },
-  addPrBtn: {
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  addBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
   },
-  emptyPrBox: {
-    padding: 14,
-    borderRadius: 12,
-  },
-  prRowCard: {
+  addBtnText: { fontSize: 12, fontWeight: '600' },
+  prRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 10,
-    borderRadius: 14,
-    borderWidth: 0.5,
+    justifyContent: 'space-between',
+    paddingVertical: 10,
+    gap: 12,
   },
-  prImg: { width: 42, height: 42, borderRadius: 8 },
+  prName: { fontSize: 14, fontWeight: '600' },
+  prMeta: { fontSize: 12, marginTop: 2 },
+  prWeight: { fontSize: 15, fontWeight: '700' },
+  prReps: { fontSize: 11, fontWeight: '500', marginTop: 1 },
 });
