@@ -22,7 +22,8 @@ export default function KineticHeader({
   onSettingsPress,
   rightContent,
 }: KineticHeaderProps) {
-  const { colors, isDark } = useTheme();
+  const { tokens } = useTheme();
+  const c = tokens.colors;
   const initial = getFirstName(userData?.name || fallbackName).charAt(0).toUpperCase();
 
   return (
@@ -30,30 +31,35 @@ export default function KineticHeader({
       style={[
         styles.topAppBar,
         {
-          backgroundColor: colors.bg,
-          borderBottomColor: isDark ? 'rgba(72,72,71,0.2)' : colors.outline,
+          backgroundColor: c.bg,
+          borderBottomColor: c.borderSubtle,
         },
       ]}
     >
       <View style={styles.brandRow}>
         <TouchableOpacity
-          style={[styles.avatarCircle, { backgroundColor: colors.surfaceHighest, borderColor: colors.cyan }]}
+          style={[styles.avatarCircle, { backgroundColor: c.surfaceElevated, borderColor: c.border }]}
+          activeOpacity={0.75}
           onPress={onAvatarPress}
         >
           {userData?.avatarId && profileAvatars[userData.avatarId] ? (
             <Image source={profileAvatars[userData.avatarId]} style={styles.avatarImage} />
           ) : (
-            <Text style={[styles.avatarText, { color: colors.textMain }]}>{initial}</Text>
+            <Text style={[styles.avatarText, { color: c.textPrimary }]}>{initial}</Text>
           )}
         </TouchableOpacity>
-        <Text style={[styles.brandLogo, { color: isDark ? '#CCFF00' : '#3a4a00' }]}>{brandTitle}</Text>
+        <Text style={[styles.brandLogo, { color: c.textPrimary }]}>{brandTitle}</Text>
       </View>
 
       {rightContent ? (
         rightContent
       ) : (
-        <TouchableOpacity style={styles.settingsBtn} onPress={onSettingsPress || onAvatarPress}>
-          <Ionicons name="settings-outline" size={22} color={colors.textMuted} />
+        <TouchableOpacity
+          style={styles.settingsBtn}
+          activeOpacity={0.7}
+          onPress={onSettingsPress || onAvatarPress}
+        >
+          <Ionicons name="settings-outline" size={20} color={c.textSecondary} />
         </TouchableOpacity>
       )}
     </View>
@@ -62,25 +68,25 @@ export default function KineticHeader({
 
 const styles = StyleSheet.create({
   topAppBar: {
-    height: 60,
-    paddingHorizontal: 20,
+    height: 54,
+    paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     borderBottomWidth: 1,
   },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   avatarCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
     overflow: 'hidden',
   },
-  avatarText: { fontSize: 16, fontWeight: '900' },
+  avatarText: { fontSize: 14, fontWeight: '700' },
   avatarImage: { width: '100%', height: '100%' },
-  brandLogo: { fontSize: 23, fontWeight: '900', fontStyle: 'italic', letterSpacing: -1 },
-  settingsBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
+  brandLogo: { fontSize: 19, fontWeight: '700', letterSpacing: -0.4 },
+  settingsBtn: { width: 36, height: 36, justifyContent: 'center', alignItems: 'center' },
 });

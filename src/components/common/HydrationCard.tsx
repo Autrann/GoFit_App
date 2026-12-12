@@ -17,7 +17,8 @@ export default function HydrationCard({
   stepMl = 250,
   onChangeLiters,
 }: HydrationCardProps) {
-  const { colors: k, kStyles } = useTheme();
+  const { tokens } = useTheme();
+  const c = tokens.colors;
   const stepLiters = stepMl / 1000;
   const pct = Math.min(100, Math.round((liters / goalLiters) * 100));
 
@@ -28,59 +29,65 @@ export default function HydrationCard({
   };
 
   return (
-    <View style={[kStyles.card, styles.cardContainer]}>
-      {/* Cabecera */}
-      <View style={kStyles.rowBetween}>
-        <View style={kStyles.rowAlign}>
-          <View style={[styles.iconBox, { backgroundColor: 'rgba(0, 244, 254, 0.14)' }]}>
-            <Ionicons name="water" size={16} color={k.cyan} />
+    <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }]}>
+      <View style={styles.headerRow}>
+        <View style={styles.leftRow}>
+          <View style={[styles.iconBox, { backgroundColor: c.infoSoft }]}>
+            <Ionicons name="water-outline" size={16} color={c.info} />
           </View>
           <View>
-            <Text style={kStyles.kickerMuted}>HIDRATACIÓN DIARIA</Text>
-            <Text style={{ fontSize: 10, color: k.cyan, fontWeight: '800' }}>
-              {pct}% de tu meta ({goalLiters.toFixed(1)} L)
+            <Text style={[tokens.typography.sectionLabel, { color: c.textTertiary }]}>
+              Hidratación
+            </Text>
+            <Text style={[styles.subText, { color: c.textSecondary }]}>
+              {pct}% de {goalLiters.toFixed(1)} L
             </Text>
           </View>
         </View>
 
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 3 }}>
-          <Text style={[styles.bigValue, { color: k.textMain }]}>{liters.toFixed(2)}</Text>
-          <Text style={{ fontSize: 11, fontWeight: '800', color: k.textMuted }}>L</Text>
+        <View style={styles.valueRow}>
+          <Text
+            style={[
+              styles.bigValue,
+              tokens.typography.tabularNums,
+              { color: c.textPrimary },
+            ]}
+          >
+            {liters.toFixed(2)}
+          </Text>
+          <Text style={[styles.unitText, { color: c.textSecondary }]}>L</Text>
         </View>
       </View>
 
-      {/* Barra de progreso */}
-      <View style={[styles.track, { backgroundColor: k.surfaceLowest }]}>
-        <View style={[styles.fill, { width: `${pct}%`, backgroundColor: k.cyan }]} />
+      <View style={[styles.track, { backgroundColor: c.surfaceElevated }]}>
+        <View style={[styles.fill, { width: `${pct}%`, backgroundColor: c.info }]} />
       </View>
 
-      {/* Controles intuitivos de Disminuir / Aumentar con indicación explícita de ml */}
       <View style={styles.controlsRow}>
         <TouchableOpacity
           style={[
             styles.stepButton,
-            { backgroundColor: k.surfaceLowest, borderColor: k.outline },
+            { backgroundColor: c.surfaceElevated, borderColor: c.border },
             liters <= 0 && { opacity: 0.4 },
           ]}
+          activeOpacity={0.75}
           disabled={liters <= 0}
           onPress={() => handleAdjust(-stepLiters)}
         >
-          <Ionicons name="remove-circle-outline" size={16} color={k.textMain} />
-          <Text style={[styles.stepBtnText, { color: k.textMain }]}>-{stepMl} ml</Text>
+          <Ionicons name="remove" size={15} color={c.textSecondary} />
+          <Text style={[styles.stepBtnText, { color: c.textSecondary }]}>-{stepMl} ml</Text>
         </TouchableOpacity>
 
-        <View style={styles.stepHintBox}>
-          <Text style={{ fontSize: 9, fontWeight: '800', color: k.textMuted, textTransform: 'uppercase' }}>
-            1 Vaso = {stepMl} ml
-          </Text>
-        </View>
-
         <TouchableOpacity
-          style={[styles.stepButton, { backgroundColor: 'rgba(0, 244, 254, 0.15)', borderColor: k.cyan }]}
+          style={[
+            styles.stepButton,
+            { backgroundColor: c.infoSoft, borderColor: c.info },
+          ]}
+          activeOpacity={0.75}
           onPress={() => handleAdjust(stepLiters)}
         >
-          <Ionicons name="add-circle" size={16} color={k.cyan} />
-          <Text style={[styles.stepBtnText, { color: k.cyan }]}>+{stepMl} ml</Text>
+          <Ionicons name="add" size={15} color={c.info} />
+          <Text style={[styles.stepBtnText, { color: c.info }]}>+{stepMl} ml</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -88,12 +95,32 @@ export default function HydrationCard({
 }
 
 const styles = StyleSheet.create({
-  cardContainer: { padding: 15, gap: 10 },
-  iconBox: { width: 30, height: 30, borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
-  bigValue: { fontSize: 24, fontWeight: '900', fontStyle: 'italic', letterSpacing: -0.5 },
-  track: { width: '100%', height: 6, borderRadius: 3, overflow: 'hidden' },
+  card: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 16,
+    gap: 12,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  leftRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  iconBox: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  subText: { fontSize: 12, fontWeight: '500', marginTop: 1 },
+  valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: 3 },
+  bigValue: { fontSize: 22, fontWeight: '700', letterSpacing: -0.3 },
+  unitText: { fontSize: 12, fontWeight: '600' },
+  track: { width: '100%', height: 5, borderRadius: 3, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 3 },
-  controlsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 2 },
+  controlsRow: { flexDirection: 'row', gap: 8 },
   stepButton: {
     flex: 1,
     flexDirection: 'row',
@@ -101,9 +128,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 5,
     paddingVertical: 9,
-    borderRadius: 12,
+    borderRadius: 10,
     borderWidth: 1,
   },
-  stepBtnText: { fontSize: 12, fontWeight: '900' },
-  stepHintBox: { paddingHorizontal: 4, alignItems: 'center' },
+  stepBtnText: { fontSize: 12, fontWeight: '600' },
 });

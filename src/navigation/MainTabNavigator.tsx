@@ -11,7 +11,8 @@ import { useTheme } from '../context/ThemeContext';
 const Tab = createMaterialTopTabNavigator();
 
 export default function MainTabNavigator() {
-  const { isDark, colors: k } = useTheme();
+  const { tokens } = useTheme();
+  const c = tokens.colors;
   const insets = useSafeAreaInsets();
 
   return (
@@ -24,25 +25,26 @@ export default function MainTabNavigator() {
         tabBarIcon: ({ focused, color }) => {
           let iconName: keyof typeof Ionicons.glyphMap = 'help';
 
-          if (route.name === 'Estadísticas') iconName = focused ? 'stats-chart' : 'stats-chart-outline';
+          if (route.name === 'Estadísticas')
+            iconName = focused ? 'stats-chart' : 'stats-chart-outline';
           else if (route.name === 'Perfil') iconName = focused ? 'flash' : 'flash-outline';
           else if (route.name === 'Rutina') iconName = focused ? 'barbell' : 'barbell-outline';
 
-          return <Ionicons name={iconName} size={22} color={color} />;
+          return <Ionicons name={iconName} size={20} color={color} />;
         },
-        tabBarActiveTintColor: k.cyan,
-        tabBarInactiveTintColor: k.textMuted,
+        tabBarActiveTintColor: c.accent,
+        tabBarInactiveTintColor: c.textTertiary,
         tabBarLabelStyle: {
-          fontSize: 10,
-          fontWeight: '900',
-          textTransform: 'uppercase',
-          letterSpacing: 0.6,
+          fontSize: 11,
+          fontWeight: '600',
+          textTransform: 'none',
+          letterSpacing: 0.1,
           marginTop: 2,
         },
         tabBarIndicatorStyle: {
-          backgroundColor: k.limeBg,
-          height: 3,
-          borderRadius: 2,
+          backgroundColor: c.accent,
+          height: 2,
+          borderRadius: 1,
           top: 0,
         },
         tabBarStyle: {
@@ -50,21 +52,18 @@ export default function MainTabNavigator() {
           left: 16,
           right: 16,
           bottom: Math.max(insets.bottom, 12),
-          height: 62,
-          borderRadius: 32,
-          backgroundColor: isDark ? 'rgba(20, 20, 20, 0.94)' : 'rgba(255, 255, 255, 0.95)',
+          height: 58,
+          borderRadius: 18,
+          backgroundColor: c.surface,
           borderWidth: 1,
-          borderColor: isDark ? 'rgba(72, 72, 71, 0.45)' : k.outline,
-          elevation: 16,
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 10 },
-          shadowOpacity: isDark ? 0.55 : 0.15,
-          shadowRadius: 20,
+          borderColor: c.border,
+          elevation: 0,
+          shadowOpacity: 0,
           overflow: 'hidden',
         },
       })}
     >
-      <Tab.Screen name="Estadísticas" component={StatsScreen} options={{ tabBarLabel: 'Métricas' }} />
+      <Tab.Screen name="Estadísticas" component={StatsScreen} options={{ tabBarLabel: 'Progreso' }} />
       <Tab.Screen name="Perfil" component={ProfileScreen} options={{ tabBarLabel: 'Entrenar' }} />
       <Tab.Screen name="Rutina" component={RoutineScreen} options={{ tabBarLabel: 'Rutina' }} />
     </Tab.Navigator>

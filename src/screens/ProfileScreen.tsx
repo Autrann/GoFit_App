@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, ActivityIndicator, ScrollView } from 'react-native';
+import { View, ActivityIndicator, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NavigationProp, useNavigation } from '@react-navigation/native';
 
@@ -16,7 +16,8 @@ import TodayWorkoutCard from '../components/profile/TodayWorkoutCard';
 import WeightControlCard from '../components/profile/WeightControlCard';
 
 export default function ProfileScreen() {
-  const { colors: k, kStyles } = useTheme();
+  const { colors: k, tokens } = useTheme();
+  const c = tokens.colors;
   const navigation = useNavigation<NavigationProp<MainTabParamList>>();
   const {
     today,
@@ -68,14 +69,14 @@ export default function ProfileScreen() {
 
   if (loading) {
     return (
-      <View style={kStyles.centerContainer}>
-        <ActivityIndicator size="large" color={k.lime} />
+      <View style={[styles.center, { backgroundColor: c.bg }]}>
+        <ActivityIndicator size="large" color={c.accent} />
       </View>
     );
   }
 
   return (
-    <SafeAreaView style={kStyles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: c.bg }]}>
       <KineticHeader
         userData={userData}
         fallbackName={auth.currentUser?.displayName}
@@ -83,7 +84,7 @@ export default function ProfileScreen() {
         onAvatarPress={() => setProfileModalVisible(true)}
       />
 
-      <ScrollView contentContainerStyle={kStyles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <ProfileGreetingHeader
           todayName={todayName}
           today={today}
@@ -166,3 +167,14 @@ export default function ProfileScreen() {
     </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  scrollContent: {
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 110,
+    gap: 14,
+  },
+});
