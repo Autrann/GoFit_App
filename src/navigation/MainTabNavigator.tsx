@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import StatsScreen from '../screens/StatsScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import RoutineScreen from '../screens/RoutineScreen';
+import HistoryScreen from '../screens/HistoryScreen';
 import { useTheme } from '../context/ThemeContext';
 
 const Tab = createMaterialTopTabNavigator();
@@ -29,6 +30,7 @@ export default function MainTabNavigator() {
             iconName = focused ? 'stats-chart' : 'stats-chart-outline';
           else if (route.name === 'Perfil') iconName = focused ? 'flash' : 'flash-outline';
           else if (route.name === 'Rutina') iconName = focused ? 'barbell' : 'barbell-outline';
+          else if (route.name === 'Historial') iconName = focused ? 'calendar' : 'calendar-outline';
 
           return <Ionicons name={iconName} size={20} color={color} />;
         },
@@ -66,6 +68,7 @@ export default function MainTabNavigator() {
       <Tab.Screen name="Estadísticas" component={StatsScreen} options={{ tabBarLabel: 'Progreso' }} />
       <Tab.Screen name="Perfil" component={ProfileScreen} options={{ tabBarLabel: 'Entrenar' }} />
       <Tab.Screen name="Rutina" component={RoutineScreen} options={{ tabBarLabel: 'Rutina' }} />
+      <Tab.Screen name="Historial" component={HistoryScreen} options={{ tabBarLabel: 'Historial' }} />
     </Tab.Navigator>
   );
 }

@@ -11,6 +11,7 @@ import KineticHeader from '../components/common/KineticHeader';
 import HydrationCard from '../components/common/HydrationCard';
 import SetLoggerModal from '../components/modals/SetLoggerModal';
 import ProfileOptionsModal from '../components/modals/ProfileOptionsModal';
+import SessionSummaryModal from '../components/modals/SessionSummaryModal';
 import ProfileGreetingHeader from '../components/profile/ProfileGreetingHeader';
 import TodayWorkoutCard from '../components/profile/TodayWorkoutCard';
 import WeightControlCard from '../components/profile/WeightControlCard';
@@ -31,6 +32,8 @@ export default function ProfileScreen() {
     lastWeekLog,
     isProfileModalVisible,
     setProfileModalVisible,
+    isSessionSummaryVisible,
+    setSessionSummaryVisible,
     tempWeight,
     setTempWeight,
     tempTargetWeight,
@@ -104,6 +107,7 @@ export default function ProfileScreen() {
           onToggleLogging={setIsLogging}
           onOpenExerciseModal={openExerciseModal}
           onFinishWorkout={finishWorkout}
+          onOpenSessionSummary={() => setSessionSummaryVisible(true)}
           onNavigateRoutine={() => navigation.navigate('Rutina')}
           onNavigateStats={() => navigation.navigate('Estadísticas')}
         />
@@ -163,6 +167,12 @@ export default function ProfileScreen() {
           setProfileModalVisible(false);
           auth.signOut();
         }}
+      />
+
+      <SessionSummaryModal
+        visible={isSessionSummaryVisible}
+        workoutLog={workoutLog}
+        onClose={() => setSessionSummaryVisible(false)}
       />
     </SafeAreaView>
   );

@@ -144,4 +144,5 @@ export type MainTabParamList = {
   Estadísticas: undefined;
   Perfil: undefined;
   Rutina: undefined;
+  Historial: undefined;
 };

@@ -47,6 +47,7 @@ export function useProfileWorkout(k: ThemeColors) {
 
   const [isLogging, setIsLogging] = useState(false);
   const [isProfileModalVisible, setProfileModalVisible] = useState(false);
+  const [isSessionSummaryVisible, setSessionSummaryVisible] = useState(false);
   const [tempWeight, setTempWeight] = useState('');
   const [tempTargetWeight, setTempTargetWeight] = useState('');
   const [tempMaintainMode, setTempMaintainMode] = useState(false);
@@ -211,6 +212,7 @@ export function useProfileWorkout(k: ThemeColors) {
 
             finishTodayWorkoutLocal(newStreak, dateString);
             await flushPendingSync('all');
+            setSessionSummaryVisible(true);
           },
         },
       ]
@@ -276,6 +278,8 @@ export function useProfileWorkout(k: ThemeColors) {
     lastWeekLog,
     isProfileModalVisible,
     setProfileModalVisible,
+    isSessionSummaryVisible,
+    setSessionSummaryVisible,
     tempWeight,
     setTempWeight,
     tempTargetWeight,
