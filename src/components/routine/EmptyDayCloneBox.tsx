@@ -17,43 +17,40 @@ export default function EmptyDayCloneBox({
   routine,
   onCopyFromDay,
 }: EmptyDayCloneBoxProps) {
-  const { colors: k, kStyles } = useTheme();
+  const { tokens } = useTheme();
+  const c = tokens.colors;
 
   return (
-    <View style={[styles.emptyDayContainer, { backgroundColor: k.surfaceLowest, borderColor: k.outline }]}>
-      <Ionicons name="copy-outline" size={26} color={k.cyan} />
-      <Text style={{ fontSize: 13, fontWeight: '900', color: k.textMain, textAlign: 'center' }}>
-        {activeDay.toUpperCase()} ESTÁ VACÍO
+    <View style={[styles.box, { backgroundColor: c.surfaceElevated, borderColor: c.border }]}>
+      <Text style={[styles.title, { color: c.textPrimary }]}>
+        {activeDay} sin ejercicios
       </Text>
 
       {daysWithInfo.length > 0 ? (
         <>
-          <Text style={[kStyles.bodyMuted, { textAlign: 'center' }]}>
-            ¿Haces la misma rutina que otro día? Toca un día para clonar sus músculos y ejercicios al instante:
+          <Text style={[styles.subtitle, { color: c.textSecondary }]}>
+            Clona otro día o agrega ejercicios desde el catálogo:
           </Text>
-          <View style={styles.copyPillsWrap}>
+          <View style={styles.pillsWrap}>
             {daysWithInfo.map((sourceDay) => (
               <TouchableOpacity
                 key={sourceDay}
-                style={[styles.copyDayPill, { backgroundColor: k.surfaceHigh, borderColor: k.cyan }]}
+                activeOpacity={0.75}
+                style={[styles.copyPill, { backgroundColor: c.surface, borderColor: c.border }]}
                 onPress={() => onCopyFromDay(sourceDay)}
               >
-                <Ionicons name="duplicate-outline" size={14} color={k.cyan} />
-                <View>
-                  <Text style={{ fontSize: 11, fontWeight: '900', color: k.textMain }}>
-                    Copiar {sourceDay}
-                  </Text>
-                  <Text style={{ fontSize: 9, color: k.lime, fontWeight: '700' }} numberOfLines={1}>
-                    {routine[sourceDay]?.title || `${routine[sourceDay]?.exercises?.length || 0} ejercicios`}
-                  </Text>
-                </View>
+                <Ionicons name="copy-outline" size={13} color={c.info} />
+                <Text style={[styles.copyText, { color: c.textPrimary }]}>
+                  {sourceDay}
+                  {routine[sourceDay]?.title ? ` · ${routine[sourceDay].title}` : ''}
+                </Text>
               </TouchableOpacity>
             ))}
           </View>
         </>
       ) : (
-        <Text style={[kStyles.bodyMuted, { textAlign: 'center' }]}>
-          Explora el catálogo abajo para agregar tus primeros ejercicios de la semana.
+        <Text style={[styles.subtitle, { color: c.textSecondary }]}>
+          Explora el catálogo abajo para armar tu sesión.
         </Text>
       )}
     </View>
@@ -61,28 +58,30 @@ export default function EmptyDayCloneBox({
 }
 
 const styles = StyleSheet.create({
-  emptyDayContainer: {
+  box: {
     padding: 16,
-    borderRadius: 16,
+    borderRadius: 12,
     borderWidth: 1,
     alignItems: 'center',
     gap: 8,
-    marginBottom: 12,
   },
-  copyPillsWrap: {
+  title: { fontSize: 14, fontWeight: '600' },
+  subtitle: { fontSize: 12, textAlign: 'center', lineHeight: 17 },
+  pillsWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: 8,
-    marginTop: 6,
+    gap: 6,
+    marginTop: 4,
   },
-  copyDayPill: {
+  copyPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 8,
     borderWidth: 1,
   },
+  copyText: { fontSize: 12, fontWeight: '500' },
 });

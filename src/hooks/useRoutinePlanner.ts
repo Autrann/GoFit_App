@@ -146,6 +146,16 @@ export function useRoutinePlanner() {
     updateActiveDay({ exercises: current.filter((e) => e.id !== exerciseId) });
   };
 
+  const handleMoveExercise = (index: number, direction: -1 | 1) => {
+    const current = [...(routine[activeDay]?.exercises || [])];
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= current.length) return;
+    Haptics.selectionAsync();
+    const [moved] = current.splice(index, 1);
+    current.splice(targetIndex, 0, moved);
+    updateActiveDay({ exercises: current });
+  };
+
   const currentPlan = routine[activeDay] || defaultDayPlan;
   const activeDaysCount = DAYS_FROM_MONDAY.filter(
     (d) => !routine[d]?.isRest && (routine[d]?.exercises?.length || 0) > 0
@@ -194,5 +204,6 @@ export function useRoutinePlanner() {
     handleAddExercise,
     handleAddCustomExerciseToDay,
     handleRemoveExercise,
+    handleMoveExercise,
   };
 }
