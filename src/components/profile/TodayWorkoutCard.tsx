@@ -23,6 +23,7 @@ interface TodayWorkoutCardProps {
   onToggleLogging: (val: boolean) => void;
   onOpenExerciseModal: (exercise: Exercise) => void;
   onFinishWorkout: () => void;
+  onOpenSessionSummary?: () => void;
   onNavigateRoutine: () => void;
   onNavigateStats: () => void;
 }
@@ -39,6 +40,7 @@ export default function TodayWorkoutCard({
   onToggleLogging,
   onOpenExerciseModal,
   onFinishWorkout,
+  onOpenSessionSummary,
   onNavigateRoutine,
   onNavigateStats,
 }: TodayWorkoutCardProps) {
@@ -100,6 +102,19 @@ export default function TodayWorkoutCard({
                 : tomorrowPlan?.title || 'Entrenamiento'}
             </Text>
           </View>
+
+          {onOpenSessionSummary && (
+            <TouchableOpacity
+              style={[styles.primaryBtn, { backgroundColor: c.accent }]}
+              activeOpacity={0.85}
+              onPress={onOpenSessionSummary}
+            >
+              <Ionicons name="analytics-outline" size={16} color={c.accentText} />
+              <Text style={[styles.primaryBtnText, { color: c.accentText }]}>
+                Ver resumen de sesión
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }]}>
